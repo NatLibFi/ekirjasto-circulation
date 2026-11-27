@@ -25,7 +25,7 @@ PENDING_WORK_INDEX_UPDATES = "pending_work_index_updates"
 def mark_work_for_external_index_update(work: Work) -> None:
     """Mark a Work for reindexing, deferring the mutation if a flush is active."""
     session = object_session(work)
-    if session is not None and session._flushing:
+    if session is not None and getattr(session, "_flushing", False):
         session.info.setdefault(PENDING_WORK_INDEX_UPDATES, set()).add(work)
     else:
         work.external_index_needs_updating()
