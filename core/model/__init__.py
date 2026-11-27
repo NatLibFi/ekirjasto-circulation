@@ -347,7 +347,10 @@ class SessionManager:
     def setup_event_listener(
         cls, session: Session | sessionmaker
     ) -> Session | sessionmaker:
+        from core.model.listeners import flush_pending_work_index_updates
+
         event.listen(session, "before_flush", Listener.before_flush_event_listener)
+        event.listen(session, "after_flush_postexec", flush_pending_work_index_updates)
         return session
 
     @classmethod

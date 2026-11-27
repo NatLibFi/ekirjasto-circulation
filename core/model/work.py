@@ -596,10 +596,8 @@ class Work(Base):
             other_work.license_pools.append(pool)
 
         # All WorkGenres and WorkCoverageRecords for this Work are
-        # deleted. (WorkGenres are deleted via cascade.)
+        # deleted via their ORM cascades.
         _db = Session.object_session(self)
-        for cr in self.coverage_records:
-            _db.delete(cr)
         _db.delete(self)
 
         other_work.calculate_presentation()
