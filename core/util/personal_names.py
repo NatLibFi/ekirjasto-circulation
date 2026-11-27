@@ -2,7 +2,7 @@ import re
 import unicodedata
 
 from fuzzywuzzy import fuzz
-from nameparser import HumanName
+from nameparser import parse
 
 from core.util.permanent_work_id import WorkIDCalculator
 
@@ -145,7 +145,7 @@ def is_corporate_name(display_name):
 
 def is_one_name(human_name):
     """Examples: 'Pope Francis', 'Prince'."""
-    if name.first and not name.last:
+    if human_name.given and not human_name.family:
         return True
 
     return False
@@ -161,9 +161,11 @@ def _parse_name(name):
     annotations = re.findall(r"\(([^()]*)\)", name)
     if annotations:
         name = re.sub(r"\([^()]*\)", " ", name)
-    parsed = HumanName(name)
+    parsed = parse(name)
     if annotations:
-        parsed.nickname = " ".join(filter(None, [parsed.nickname, *annotations]))
+        parsed = parsed.replace(
+            nickname=" ".join(filter(None, [parsed.nickname, *annotations]))
+        )
     return parsed
 
 
@@ -175,7 +177,7 @@ def display_name_to_sort_name(display_name):
     Checks first if the display_name fits what we know of corporate entity business names.
     If yes, uses the whole name without re-converting it.
 
-    Uses the HumanName library to try to parse the name into parts, and rearrange the parts into
+    Uses nameparser to parse the name into parts, and rearrange the parts into
     desired order and format.
     """
     if not display_name:
@@ -187,10 +189,10 @@ def display_name_to_sort_name(display_name):
     if is_corporate_name(display_name):
         return display_name
 
-    # clean up the common PhD and MD suffixes, so HumanName recognizes them better
+    # clean up the common PhD and MD suffixes, so nameparser recognizes them better
     display_name = name_tidy(display_name)
 
-    # name has title, first, middle, last, suffix, nickname
+    # Parsed names expose title, given, middle, family, suffix, and nickname.
     name = _parse_name(display_name)
 
     # Note: When the first and middle names are initials that have come in with a space between them,
@@ -200,18 +202,18 @@ def display_name_to_sort_name(display_name):
 
     # This might go after a comma, or it might be someone's entire
     # name.
-    base_name = " ".join([name.title, name.first, name.middle, name.suffix]).strip()
-    if not name.last:
+    base_name = " ".join([name.title, name.given, name.middle, name.suffix]).strip()
+    if not name.family:
         # Examples: 'Pope Francis', 'Prince'.
         sort_name = base_name
     else:
         if base_name:
             # A comma is used to separate the family name from the other
             # parts of the name.
-            sort_name = name.last + ", " + base_name
+            sort_name = name.family + ", " + base_name
         else:
             # This person has _only_ a last name.
-            sort_name = name.last
+            sort_name = name.family
 
     # Regardless of how the name was processed, a nickname goes at the
     # end, in parentheses.
@@ -229,7 +231,7 @@ def name_tidy(name):
     * Strips excessive whitespace and trailing punctuation.
     * Normalizes PhD/MD suffixes.
     * Does not perform any potentially name-altering business logic, such as
-        running HumanName parser or any other name part reorganization.
+        running the name parser or any other name part reorganization.
     * Does not perform any cleaning that would later need to be reversed,
         such as lowercasing.
 
@@ -244,7 +246,7 @@ def name_tidy(name):
     # the period is a legitimate part of the initials.
     name = trailingPunctuation.sub(_replace_end_punctuation, name, re.I)
 
-    # clean up the common PhD and MD suffixes, so HumanName recognizes them better
+    # clean up the common PhD and MD suffixes, so nameparser recognizes them better
     name = phdFix.sub(_replace_phd, name, re.I)
     name = mdFix.sub(_replace_md, name, re.I)
 
@@ -267,15 +269,15 @@ def normalize_contributor_name_for_matching(name):
     TODO: consider what to do for multiple authors, like an et al or brothers grimm
     """
 
-    # HumanName has a bug where two joiner words together cause an error.
+    # nameparser can fail when two joiner words appear together.
     # This is a quickie hack to fix that.
     joiner_fix = re.compile("of the", re.IGNORECASE)
     name = joiner_fix.sub("of", name)
 
     name = _parse_name(name)
-    # name has title, first, middle, last, suffix, nickname
+    # Parsed names expose title, given, middle, family, suffix, and nickname.
     name = " ".join(
-        [name.title, name.first, name.middle, name.last, name.suffix, name.nickname]
+        [name.title, name.given, name.middle, name.family, name.suffix, name.nickname]
     )
 
     name = WorkIDCalculator.normalize_author(name)
@@ -299,11 +301,10 @@ def sort_name_to_display_name(sort_name):
         return None
 
     name = _parse_name(sort_name)
-    # name has title, first, middle, last, suffix, nickname
-    if name.nickname:
-        name.nickname = "(" + name.nickname + ")"
+    # Parsed names expose title, given, middle, family, suffix, and nickname.
+    nickname = f"({name.nickname})" if name.nickname else ""
     display_name = " ".join(
-        [name.title, name.first, name.nickname, name.middle, name.last, name.suffix]
+        [name.title, name.given, nickname, name.middle, name.family, name.suffix]
     )
 
     display_name = name_tidy(display_name)

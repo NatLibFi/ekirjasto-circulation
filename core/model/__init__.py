@@ -6,7 +6,7 @@ import os
 from collections.abc import Generator
 from typing import Any, List, Literal, Tuple, Type, TypeVar, Union
 
-from contextlib2 import contextmanager
+from contextlib import contextmanager
 from psycopg2.extensions import adapt as sqlescape
 from psycopg2.extras import NumericRange
 from pydantic_core import to_jsonable_python
