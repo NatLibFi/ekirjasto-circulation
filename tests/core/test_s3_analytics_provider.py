@@ -57,14 +57,14 @@ class TestS3AnalyticsProvider:
                 s3_analytics_fixture.db.default_library(),
                 None,
                 CirculationEvent.NEW_PATRON,
-                datetime.datetime.utcnow(),
+                datetime.datetime.now(datetime.UTC),
             )
 
     def test_analytics_data_without_associated_license_pool_is_correctly_stored_in_s3(
         self, s3_analytics_fixture: S3AnalyticsFixture
     ):
         # Set up event's metadata
-        event_time = datetime.datetime.utcnow()
+        event_time = datetime.datetime.now(datetime.UTC)
         event_time_formatted = self.timestamp_to_string(event_time)
         event_type = CirculationEvent.NEW_PATRON
 
@@ -112,7 +112,7 @@ class TestS3AnalyticsProvider:
         edition = work.presentation_edition
 
         # Set up event's metadata
-        event_time = datetime.datetime.utcnow()
+        event_time = datetime.datetime.now(datetime.UTC)
         event_time_formatted = self.timestamp_to_string(event_time)
         event_type = CirculationEvent.CM_CHECKOUT
 

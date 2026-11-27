@@ -26,7 +26,7 @@ def authdata() -> AuthdataUtility:
         vendor_id="The Vendor ID",
         library_uri="http://my-library.org/",
         library_short_name="MyLibrary",
-        secret="My library secret",
+        secret="My library secret with at least 32 bytes",
     )
 
 
@@ -198,7 +198,7 @@ class TestAuthdataUtility:
             vendor_id="The Vendor ID",
             library_uri="http://some-other-library.org/",
             library_short_name="SomeOther",
-            secret="Some other library secret",
+            secret="Some other library secret with at least 32 bytes",
         )
         vendor_id, authdata_bytes = foreign_authdata.encode("A patron")
         # They can encode, but we cna't decode.
@@ -279,7 +279,7 @@ class TestAuthdataUtility:
             vendor_id="The Vendor ID",
             library_uri="http://your-library.org/",
             library_short_name="you",
-            secret="Your library secret",
+            secret="Your library secret with at least 32 bytes",
         )
         test_date = datetime_utc(2021, 5, 5)
         monkeypatch.setattr(authdata, "_now", lambda: test_date)
@@ -400,7 +400,7 @@ class TestAuthdataUtility:
             vendor_id="The Vendor ID",
             library_uri="http://your-library.org/",
             library_short_name="you",
-            secret="Your library secret",
+            secret="Your library secret with at least 32 bytes",
         )
         utility.test_code_ran = False
         utility.decode_two_part_short_client_token("username", encoded_signature)

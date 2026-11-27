@@ -220,7 +220,7 @@ class TestODLNotificationController:
 
         status_doc = odl_fixture.loan_status_document("active")
         with controller_fixture.request_context_with_library("/", method="POST"):
-            flask.request.data = status_doc.json()  # type: ignore[assignment]
+            flask.request.data = status_doc.model_dump_json()  # type: ignore[assignment]
             response = controller_fixture.manager.odl_notification_controller.notify(
                 patron_identifier, license.identifier
             )
@@ -231,7 +231,7 @@ class TestODLNotificationController:
 
         status_doc = odl_fixture.loan_status_document("revoked")
         with controller_fixture.request_context_with_library("/", method="POST"):
-            flask.request.data = status_doc.json()  # type: ignore[assignment]
+            flask.request.data = status_doc.model_dump_json()  # type: ignore[assignment]
             response = controller_fixture.manager.odl_notification_controller.notify(
                 patron_identifier, license.identifier
             )
@@ -268,7 +268,7 @@ class TestODLNotificationController:
             controller_fixture.request_context_with_library("/", method="POST"),
             raises_problem_detail(pd=INVALID_LOAN_FOR_ODL_NOTIFICATION),
         ):
-            flask.request.data = odl_fixture.loan_status_document("active").json()  # type: ignore[assignment]
+            flask.request.data = odl_fixture.loan_status_document("active").model_dump_json()  # type: ignore[assignment]
             assert license.identifier is not None
             controller_fixture.manager.odl_notification_controller.notify(
                 patron_identifier, license.identifier
@@ -281,7 +281,7 @@ class TestODLNotificationController:
             method="POST",
             library=odl_fixture.library,
         ):
-            flask.request.data = odl_fixture.loan_status_document("returned").json()  # type: ignore[assignment]
+            flask.request.data = odl_fixture.loan_status_document("returned").model_dump_json()  # type: ignore[assignment]
             response = controller_fixture.manager.odl_notification_controller.notify(
                 odl_fixture.patron_identifier, NON_EXISTENT_LICENSE_IDENTIFIER
             )
@@ -299,7 +299,7 @@ class TestODLNotificationController:
                 pd=NO_ACTIVE_LOAN.detailed("No loan was found.", 404)
             ),
         ):
-            flask.request.data = odl_fixture.loan_status_document("active").json()  # type: ignore[assignment]
+            flask.request.data = odl_fixture.loan_status_document("active").model_dump_json()  # type: ignore[assignment]
             controller_fixture.manager.odl_notification_controller.notify(
                 odl_fixture.patron_identifier, NON_EXISTENT_LICENSE_IDENTIFIER
             )

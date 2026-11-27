@@ -112,19 +112,30 @@ class LanguageMap(Mapping[str, str]):
         then passed into the class constructor, which does some
         further validation, raising TypeErrors if the input is invalid.
         """
-        return core_schema.no_info_after_validator_function(
-            cls,
-            core_schema.union_schema(
-                [
-                    core_schema.str_schema(),
-                    core_schema.dict_schema(
-                        core_schema.str_schema(),
-                        core_schema.str_schema(),
-                    ),
-                ],
-                serialization=core_schema.plain_serializer_function_ser_schema(
-                    cls._serialize, when_used="json"
-                ),
+        string_schema = core_schema.str_schema()
+        mapping_schema = core_schema.dict_schema(
+            core_schema.str_schema(),
+            core_schema.str_schema(),
+        )
+        serialized_schema = core_schema.union_schema([string_schema, mapping_schema])
+        input_schema = core_schema.union_schema(
+            [
+                core_schema.is_instance_schema(cls),
+                string_schema,
+                mapping_schema,
+            ]
+        )
+        return core_schema.json_or_python_schema(
+            json_schema=core_schema.no_info_after_validator_function(
+                cls, serialized_schema
+            ),
+            python_schema=core_schema.no_info_after_validator_function(
+                cls, input_schema
+            ),
+            serialization=core_schema.plain_serializer_function_ser_schema(
+                cls._serialize,
+                return_schema=serialized_schema,
+                when_used="json",
             ),
         )
 
