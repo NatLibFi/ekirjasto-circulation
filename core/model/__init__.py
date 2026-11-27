@@ -4,9 +4,9 @@ import json
 import logging
 import os
 from collections.abc import Generator
+from contextlib import contextmanager
 from typing import Any, List, Literal, Tuple, Type, TypeVar, Union
 
-from contextlib import contextmanager
 from psycopg2.extensions import adapt as sqlescape
 from psycopg2.extras import NumericRange
 from pydantic_core import to_jsonable_python

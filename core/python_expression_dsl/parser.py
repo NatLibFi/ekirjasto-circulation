@@ -88,7 +88,9 @@ class DSLParser:
         | IN_OPERATOR
     )
 
-    NUMBER = Regex(r"[+-]?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?").set_parse_action(_parse_number)
+    NUMBER = Regex(r"[+-]?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?").set_parse_action(
+        _parse_number
+    )
     IDENTIFIER = Word(alphas, alphanums + "_$").set_parse_action(_parse_identifier)
     STRING = (QuotedString("'") | QuotedString('"')).set_parse_action(_parse_string)
 
@@ -96,8 +98,12 @@ class DSLParser:
     INVERSION_OPERATOR = Literal("not").set_parse_action(lambda _: Operator.INVERSION)
 
     # Binary boolean operators
-    CONJUNCTION_OPERATOR = Literal("and").set_parse_action(lambda _: Operator.CONJUNCTION)
-    DISJUNCTION_OPERATOR = Literal("or").set_parse_action(lambda _: Operator.DISJUNCTION)
+    CONJUNCTION_OPERATOR = Literal("and").set_parse_action(
+        lambda _: Operator.CONJUNCTION
+    )
+    DISJUNCTION_OPERATOR = Literal("or").set_parse_action(
+        lambda _: Operator.DISJUNCTION
+    )
 
     arithmetic_expression = Forward()
 

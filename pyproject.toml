@@ -296,19 +296,19 @@ addopts = [
     "--cov-report=xml",
     "--strict-markers",
 ]
+filterwarnings = [
+    # The service is pinned to SQLAlchemy 1.4; concrete deprecations remain visible.
+    "ignore::sqlalchemy.exc.RemovedIn20Warning",
+    "ignore:datetime\\.datetime\\.utcfromtimestamp\\(\\) is deprecated:DeprecationWarning:onelogin\\.saml2\\.utils",
+    "ignore:datetime\\.datetime\\.utcnow\\(\\) is deprecated:DeprecationWarning:onelogin\\.saml2\\.utils",
+    "ignore:distutils Version classes are deprecated:DeprecationWarning:money\\.money",
+]
 markers = [
     "minio: mark test as requiring minio",
     "opensearch: mark test as requiring opensearch",
 ]
 timeout = "600"
 timeout_method = "thread"
-filterwarnings = [
-    # The service is pinned to SQLAlchemy 1.4; concrete deprecations remain visible.
-    "ignore::sqlalchemy.exc.RemovedIn20Warning",
-    "ignore:distutils Version classes are deprecated:DeprecationWarning:money\\.money",
-    "ignore:datetime\\.datetime\\.utcnow\\(\\) is deprecated:DeprecationWarning:onelogin\\.saml2\\.utils",
-    "ignore:datetime\\.datetime\\.utcfromtimestamp\\(\\) is deprecated:DeprecationWarning:onelogin\\.saml2\\.utils",
-]
 
 [tool.tomlsort]
 ignore_case = true
