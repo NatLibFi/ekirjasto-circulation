@@ -186,7 +186,7 @@ class TestAuthdataUtility:
         )
         assert (
             base64.encodebytes(
-                b"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwOi8vbXktbGlicmFyeS5vcmcvIiwic3ViIjoiUGF0cm9uIGlkZW50aWZpZXIiLCJpYXQiOjE0NTE2NDk2MDAuMCwiZXhwIjoxNTE0ODA4MDAwLjB9.wKAnFfJVfJP55CIyD7PntFZrtWVTwDcXHjL-quTndzc"
+                b"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwOi8vbXktbGlicmFyeS5vcmcvIiwic3ViIjoiUGF0cm9uIGlkZW50aWZpZXIiLCJpYXQiOjE0NTE2NDk2MDAuMCwiZXhwIjoxNTE0ODA4MDAwLjB9.aLYx7KxC1WchjrZH3XIKl9hND6mK5KSwsPRMpAqIAnw"
             )
             == authdata_encoded
         )
@@ -252,7 +252,7 @@ class TestAuthdataUtility:
         # the semicolon which replaced the slash, and the at sign which
         # replaced the equals sign.
         assert (
-            "a library|1234.5|a patron identifier|YoNGn7f38mF531KSWJ;o1H0Z3chbC:uTE:t7pAwqYxM@"
+            "a library|1234.5|a patron identifier|0NvDSC9e2A6U9icyp49SpW3Ei7zowSrCYDwX2DD6CI0@"
             == value
         )
 
