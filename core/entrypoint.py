@@ -126,8 +126,12 @@ class MediumEntryPoint(EntryPoint):
         to match only items with the right medium.
         """
         from core.model import Edition
+        from core.model.work import Work
 
-        return qu.filter(Edition.medium == cls.INTERNAL_NAME)
+        return qu.filter(
+            Work.presentation_edition_id == Edition.id,
+            Edition.medium == cls.INTERNAL_NAME,
+        )
 
     @classmethod
     def modify_search_filter(cls, filter):
