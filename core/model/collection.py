@@ -15,7 +15,7 @@ from sqlalchemy import (
     select,
 )
 from sqlalchemy.ext.associationproxy import association_proxy
-from sqlalchemy.orm import Mapped, Query, mapper, relationship
+from sqlalchemy.orm import Mapped, Query, relationship
 from sqlalchemy.orm.session import Session
 from sqlalchemy.sql.expression import and_, or_
 
@@ -640,7 +640,7 @@ class CollectionMissing(Exception):
     """
 
 
-mapper(
+Base.registry.map_imperatively(
     CollectionIdentifier,
     collections_identifiers,
     primary_key=(
