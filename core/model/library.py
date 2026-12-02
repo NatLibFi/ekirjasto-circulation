@@ -255,11 +255,11 @@ class Library(Base, HasSessionCache):
         )
 
         if not libraries:
-            logging.warn("No library defined for municipality %s", municipality_code)
+            logging.warning("No library defined for municipality %s", municipality_code)
             return cls.default(_db)
 
         if len(libraries) > 1:
-            logging.warn(
+            logging.warning(
                 "Multiple libraries configured for municipality code %s.",
                 municipality_code,
             )

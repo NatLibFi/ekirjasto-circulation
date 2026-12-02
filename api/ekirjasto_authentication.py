@@ -435,8 +435,8 @@ class EkirjastoAuthenticationAPI(AuthenticationProvider, ABC):
                 "verify_exp": validate_expire,
                 "verify_iat": True,
                 "verify_iss": True,
+                "require": ["token", "iss", "sub", "iat", "exp"],
             },
-            required_claims=["token", "iss", "sub", "iat", "exp"],
         )
 
         if decrypt_ekirjasto_token:

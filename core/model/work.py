@@ -596,10 +596,8 @@ class Work(Base):
             other_work.license_pools.append(pool)
 
         # All WorkGenres and WorkCoverageRecords for this Work are
-        # deleted. (WorkGenres are deleted via cascade.)
+        # deleted via their ORM cascades.
         _db = Session.object_session(self)
-        for cr in self.coverage_records:
-            _db.delete(cr)
         _db.delete(self)
 
         other_work.calculate_presentation()
@@ -707,6 +705,7 @@ class Work(Base):
 
         covers = (
             _db.query(Resource)
+            .join(Resource.links)
             .join(Hyperlink.identifier)
             .join(Identifier.licensed_through)
             .filter(Resource.url.in_(cover_urls), LicensePool.work_id.in_(work_ids))
@@ -1531,7 +1530,7 @@ class Work(Base):
                 ]
             )
             .select_from(Identifier)
-            .where(Identifier.id == literal_column("equivalent_cte.equivalent_id"))
+            .where(Identifier.id == equivalent_identifiers.c.equivalent_id)
         )
 
         identifiers = list(_db.execute(identifiers_query))
@@ -1579,8 +1578,7 @@ class Work(Base):
             )
             .group_by(scheme_column, term_column, equivalent_identifiers.c.work_id)
             .where(
-                Classification.identifier_id
-                == literal_column("equivalent_cte.equivalent_id")
+                Classification.identifier_id == equivalent_identifiers.c.equivalent_id
             )
             .select_from(
                 join(Classification, Subject, Classification.subject_id == Subject.id)
@@ -1940,6 +1938,13 @@ class Work(Base):
                     ),
                 )
             )
+            .select_from(
+                join(
+                    LicensePool,
+                    Edition,
+                    LicensePool.presentation_edition_id == Edition.id,
+                )
+            )
             .alias("licensepools_subquery")
         )
         licensepools_json = query_to_json_array(licensepools)
@@ -2019,7 +2024,7 @@ class Work(Base):
                     Identifier.type.label("type"),
                 ]
             )
-            .where(Identifier.id.in_(equivalent_identifiers))
+            .where(Identifier.id.in_(select([equivalent_identifiers.c[0]])))
             .alias("identifier_subquery")
         )
         identifiers_json = query_to_json_array(identifiers)
@@ -2061,7 +2066,9 @@ class Work(Base):
                 and_(Subject.type.in_(Subject.TYPES_FOR_SEARCH), term_column != None),
             )
             .group_by(scheme_column, term_column)
-            .where(Classification.identifier_id.in_(equivalent_identifiers))
+            .where(
+                Classification.identifier_id.in_(select([equivalent_identifiers.c[0]]))
+            )
             .select_from(
                 join(Classification, Subject, Classification.subject_id == Subject.id)
             )

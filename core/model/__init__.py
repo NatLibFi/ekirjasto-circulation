@@ -4,17 +4,16 @@ import json
 import logging
 import os
 from collections.abc import Generator
+from contextlib import contextmanager
 from typing import Any, List, Literal, Tuple, Type, TypeVar, Union
 
-from contextlib2 import contextmanager
 from psycopg2.extensions import adapt as sqlescape
 from psycopg2.extras import NumericRange
 from pydantic_core import to_jsonable_python
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DatabaseError, IntegrityError
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session, declarative_base, sessionmaker
 from sqlalchemy.orm.exc import MultipleResultsFound, NoResultFound
 from sqlalchemy.sql import compiler, select
 from sqlalchemy.sql.expression import literal_column, table
@@ -348,7 +347,10 @@ class SessionManager:
     def setup_event_listener(
         cls, session: Session | sessionmaker
     ) -> Session | sessionmaker:
+        from core.model.listeners import flush_pending_work_index_updates
+
         event.listen(session, "before_flush", Listener.before_flush_event_listener)
+        event.listen(session, "after_flush_postexec", flush_pending_work_index_updates)
         return session
 
     @classmethod

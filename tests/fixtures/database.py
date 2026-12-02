@@ -186,13 +186,15 @@ class DatabaseTransactionFixture:
         return DatabaseTransactionFixture(database, session, transaction)
 
     def close(self):
-        # Close the session.
-        self._session.close()
-
         # Roll back all database changes that happened during this
         # test, whether in the session that was just closed or some
         # other session.
-        self._transaction.rollback()
+        # Do this before closing the Session: closing it may already roll
+        # back the connection's nested transaction.
+        if self._transaction.is_active:
+            self._transaction.rollback()
+
+        self._session.close()
 
         Configuration.SITE_CONFIGURATION_LAST_UPDATE = None
         Configuration.LAST_CHECKED_FOR_SITE_CONFIGURATION_UPDATE = None
