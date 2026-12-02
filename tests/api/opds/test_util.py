@@ -93,9 +93,10 @@ class TestStrModelOrTuple:
             {"value": "foo"},
             "test",
         ]
-        assert json.loads(
-            ta.dump_json([MockModel(value="bar"), b"test", bytearray(b"foo")])
-        ) == [{"value": "bar"}, "test", "foo"]
+        values = ta.validate_python(
+            [MockModel(value="bar"), b"test", bytearray(b"foo")]
+        )
+        assert json.loads(ta.dump_json(values)) == [{"value": "bar"}, "test", "foo"]
 
     def test_deserialize(self):
         ta = TypeAdapter(StrModelOrTuple[MockModel])  # type: ignore[misc]

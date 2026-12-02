@@ -15,7 +15,7 @@ from sqlalchemy import (
     select,
 )
 from sqlalchemy.ext.associationproxy import association_proxy
-from sqlalchemy.orm import Mapped, Query, mapper, relationship
+from sqlalchemy.orm import Mapped, Query, relationship
 from sqlalchemy.orm.session import Session
 from sqlalchemy.sql.expression import and_, or_
 
@@ -181,7 +181,10 @@ class Collection(Base, HasSessionCache):
         query = select(IntegrationConfiguration).where(
             IntegrationConfiguration.name == name
         )
-        integration_or_none = _db.execute(query).scalar_one_or_none()
+        # This lookup can run from a before-flush listener. Avoid starting a
+        # nested flush while that listener is updating related objects.
+        with _db.no_autoflush:
+            integration_or_none = _db.execute(query).scalar_one_or_none()
         if integration_or_none is None:
             integration, _ = create(
                 _db,
@@ -589,7 +592,7 @@ class Collection(Base, HasSessionCache):
         # Delete all the license pools. This should be the only part
         # of the application where LicensePools are permanently
         # deleted.
-        for i, pool in enumerate(self.licensepools):
+        for pool in list(self.licensepools):
             work = pool.work
             if work:
                 # We need to remove the item from the collection manually, otherwise the deleted
@@ -600,7 +603,10 @@ class Collection(Base, HasSessionCache):
                 if not work.license_pools:
                     work.delete(search_index=search_index)
 
-            _db.delete(pool)
+            # Removing a pool from this delete-orphan relationship schedules
+            # its deletion. Deleting it explicitly as well would make the
+            # collection's delete cascade issue a second DELETE.
+            self.licensepools.remove(pool)
 
         # Now delete the Collection itself.
         _db.delete(self)
@@ -640,7 +646,7 @@ class CollectionMissing(Exception):
     """
 
 
-mapper(
+Base.registry.map_imperatively(
     CollectionIdentifier,
     collections_identifiers,
     primary_key=(

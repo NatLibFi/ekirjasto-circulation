@@ -82,11 +82,20 @@ class CompactCollection(Sequence[LinkT]):
         else:
             list_schema = handler.generate_schema(list)
 
-        return core_schema.no_info_after_validator_function(
-            cls._validate,
-            list_schema,
+        input_schema = core_schema.union_schema(
+            [core_schema.is_instance_schema(cls), list_schema]
+        )
+        return core_schema.json_or_python_schema(
+            json_schema=core_schema.no_info_after_validator_function(
+                cls._validate, list_schema
+            ),
+            python_schema=core_schema.no_info_after_validator_function(
+                cls._validate, input_schema
+            ),
             serialization=core_schema.plain_serializer_function_ser_schema(
-                lambda x: x._links, when_used="json"
+                lambda x: list(x._links),
+                return_schema=list_schema,
+                when_used="json",
             ),
         )
 

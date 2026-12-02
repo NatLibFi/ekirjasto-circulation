@@ -3,8 +3,8 @@ from __future__ import annotations
 import datetime
 from threading import RLock
 
-from sqlalchemy import event, text
-from sqlalchemy.orm import Session
+from sqlalchemy import event, inspect, text
+from sqlalchemy.orm import Session, object_session
 
 from core.config import Configuration
 from core.model import Base
@@ -19,6 +19,25 @@ from core.query.coverage import EquivalencyCoverageQueries
 from core.util.datetime_helpers import utc_now
 
 site_configuration_has_changed_lock = RLock()
+PENDING_WORK_INDEX_UPDATES = "pending_work_index_updates"
+
+
+def mark_work_for_external_index_update(work: Work) -> None:
+    """Mark a Work for reindexing, deferring the mutation if a flush is active."""
+    session = object_session(work)
+    if session is not None and getattr(session, "_flushing", False):
+        session.info.setdefault(PENDING_WORK_INDEX_UPDATES, set()).add(work)
+    else:
+        work.external_index_needs_updating()
+
+
+def flush_pending_work_index_updates(session: Session, _flush_context) -> None:
+    """Apply deferred reindex records after the current flush has completed."""
+    works = session.info.pop(PENDING_WORK_INDEX_UPDATES, set())
+    for work in works:
+        state = inspect(work)
+        if object_session(work) is session and not state.deleted:
+            work.external_index_needs_updating()
 
 
 def site_configuration_has_changed(_db, cooldown=1):
@@ -131,7 +150,7 @@ def configuration_relevant_lifecycle_event(session: Session):
 def licensepool_removed_from_work(target, value, initiator):
     """When a Work gains or loses a LicensePool, it needs to be reindexed."""
     if target:
-        target.external_index_needs_updating()
+        mark_work_for_external_index_update(target)
 
 
 @Listener.before_flush(LicensePool, ListenerState.deleted)
@@ -141,7 +160,7 @@ def licensepool_deleted(session: Session, instance: LicensePool) -> None:
     """
     work = instance.work
     if work:
-        work.external_index_needs_updating()
+        mark_work_for_external_index_update(work)
 
 
 @event.listens_for(LicensePool.collection_id, "set")
@@ -154,7 +173,7 @@ def licensepool_collection_change(target, value, oldvalue, initiator):
         return
     if value == oldvalue:
         return
-    work.external_index_needs_updating()
+    mark_work_for_external_index_update(work)
 
 
 @event.listens_for(LicensePool.open_access, "set")
@@ -169,7 +188,7 @@ def licensepool_storage_status_change(target, value, oldvalue, initiator):
         return
     if value == oldvalue:
         return
-    work.external_index_needs_updating()
+    mark_work_for_external_index_update(work)
 
 
 @event.listens_for(Work.last_update_time, "set")
@@ -180,7 +199,7 @@ def last_update_time_change(target, value, oldvalue, initator):
     Among other things, this happens whenever the LicensePool's availability
     information changes.
     """
-    target.external_index_needs_updating()
+    mark_work_for_external_index_update(target)
 
 
 @Listener.before_flush(Equivalency, ListenerState.deleted)

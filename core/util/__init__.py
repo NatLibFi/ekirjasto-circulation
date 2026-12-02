@@ -32,7 +32,7 @@ def fast_query_count(query):
     """Counts the results of a query without using super-slow subquery"""
 
     statement = query.selectable
-    table = statement.froms[0]
+    table = statement.get_final_froms()[0]
     distinct_columns = statement._distinct_on
     new_columns = [func.count()]
     if statement._distinct and isinstance(distinct_columns, (list, tuple)):

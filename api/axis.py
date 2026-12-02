@@ -1795,13 +1795,12 @@ class Axis360AcsFulfillmentInfo(FulfillmentInfo, LoggerMixin):
         try:
             if self.verify:
                 # Actually verify the ssl certificates
-                ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS)
-                ssl_context.verify_mode = ssl.CERT_REQUIRED
-                ssl_context.check_hostname = True
-                ssl_context.load_verify_locations(cafile=certifi.where())
+                ssl_context = ssl.create_default_context(cafile=certifi.where())
             else:
                 # Default context does no ssl verification
-                ssl_context = ssl.SSLContext()
+                ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+                ssl_context.check_hostname = False
+                ssl_context.verify_mode = ssl.CERT_NONE
             if self.content_link is None:
                 return self.problem_detail_document(
                     f"No content link provided for {service_name}"

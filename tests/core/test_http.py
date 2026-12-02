@@ -11,6 +11,8 @@ from tests.core.util.test_mock_web_server import MockAPIServer, MockAPIServerRes
 
 @dataclass
 class TestHttpFixture:
+    __test__ = False
+
     server: MockAPIServer
     request_with_timeout: Callable[..., requests.Response]
 

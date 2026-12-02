@@ -219,6 +219,8 @@ class TestRightsStatus:
 
 
 class TestLicenseFixture:
+    __test__ = False
+
     def __init__(self, db: DatabaseTransactionFixture) -> None:
         self.db = db
         self.pool = db.licensepool(None)

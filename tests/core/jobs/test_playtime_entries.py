@@ -196,7 +196,8 @@ class TestPlaytimeEntriesSummationScript:
         assert list(
             db.session.query(PlaytimeEntry)
             .order_by(PlaytimeEntry.id)
-            .values(PlaytimeEntry.tracking_id)
+            .with_entities(PlaytimeEntry.tracking_id)
+            .all()
         ) == [("4",), ("5",)]
 
 
