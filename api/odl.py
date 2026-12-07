@@ -481,9 +481,9 @@ class BaseODLAPI(
             licensepool.update_availability_from_licenses(force_unavailability=True)
             # If we have a hold, it means we thought the book was available, but it wasn't.
             if hold:
-                self.recalculate_holds_in_license_pool(
-                    licensepool, ignored_holds={hold}
-                )
+                # The hold still exists, so include it when returning ready holds
+                # to the queue after the provider reports no available copy.
+                self.recalculate_holds_in_license_pool(licensepool)
                 raise NoAvailableCopiesWhenReserved()
             raise NoAvailableCopies()
 
@@ -840,7 +840,7 @@ class BaseODLAPI(
     def recalculate_holds_in_license_pool(
         self, licensepool: LicensePool, ignored_holds: set[Hold] | None = None
     ) -> None:
-        """Preserve pickup reservations and assign remaining capacity to the queue."""
+        """Assign verified reserved capacity to holds in start-date order."""
         now = utc_now()
         ignored_ids = {hold.id for hold in (ignored_holds or set())}
         holds = [
@@ -848,28 +848,20 @@ class BaseODLAPI(
             for hold in licensepool.holds_by_start_date()
             if hold.id not in ignored_ids
         ]
-        protected = [
-            hold
-            for hold in holds
-            if hold.position == 0 and hold.end is not None and hold.end > now
-        ]
-        protected_ids = {hold.id for hold in protected}
-        waiting = [hold for hold in holds if hold.id not in protected_ids]
-        # Active pickup reservations retain their copy until their deadline,
-        # even when a full availability refresh reports fewer reserved copies.
-        new_capacity = max(0, (licensepool.licenses_reserved or 0) - len(protected))
-        ready_for_checkout = waiting[:new_capacity]
-        waiting = waiting[new_capacity:]
+        capacity = max(0, licensepool.licenses_reserved or 0)
+        ready_for_checkout = holds[:capacity]
+        waiting = holds[capacity:]
         self.log.info(
             f"Holds in License pool [{licensepool.identifier}]: {len(holds)} "
-            f"holds / {len(protected)} protected / "
-            f"{len(ready_for_checkout)} newly ready / {len(waiting)} in queue"
+            f"holds / {len(ready_for_checkout)} ready / {len(waiting)} in queue"
         )
 
         assert self.collection is not None
         default_reservation_period = self.collection.default_reservation_period
-        # Only newly ready holds get a deadline from the current admin setting.
+        # Keep the existing deadline for holds that remain ready.
         for hold in ready_for_checkout:
+            if hold.position == 0 and hold.end is not None and hold.end > now:
+                continue
             hold.position = 0
             hold.end = (
                 now + datetime.timedelta(days=default_reservation_period)
@@ -880,6 +872,8 @@ class BaseODLAPI(
             position = idx + 1
             if hold.position != position:
                 hold.position = position
+            if hold.end is not None:
+                hold.end = None
 
     def update_licensepool_and_hold_queue(
         self,
