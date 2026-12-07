@@ -738,10 +738,9 @@ class BaseODLAPI(
     def refresh_hold_availability(self, licensepool: LicensePool) -> set[int]:
         """Return ready hold IDs covered by freshly verified license capacity.
 
-        This check never recalculates the queue or changes pickup deadlines.
+        A complete source refresh also updates the pool and its hold queue.
         Existing pickup reservations consume capacity even if their patrons
-        have already been notified or have no push token. Check locally free
-        licenses first and stop once every pickup reservation is covered.
+        have already been notified or have no push token.
         """
         now = utc_now()
         ready_holds = [
@@ -752,35 +751,45 @@ class BaseODLAPI(
         if not ready_holds:
             return set()
 
-        licenses = sorted(
-            (license for license in licensepool.licenses if not license.is_missing),
-            key=lambda license: (
-                not license.is_available_for_borrowing,
-                license.id or 0,
-            ),
-        )
+        # We know we can trust unavailable licenses to really be unavailable
+        # so no need to refresh from source.
+        licenses = [
+            license
+            for license in licensepool.licenses
+            if not license.is_missing and license.status != LicenseStatus.unavailable
+        ]
         refreshed: list[LicenseData] = []
         verified_capacity = 0
+        complete = True
         for license in licenses:
-            if verified_capacity >= len(ready_holds):
-                break
             if not license.status_url:
+                complete = False
                 continue
-            data = BaseODLImporter.fetch_and_parse_license_data(
-                license.status_url,
-                license.checkout_url,
-                license.identifier,
-                license.expires,
-                license.terms_concurrency,
-                self._get,
-            )
+            try:
+                data = self._fetch_license_data(license)
+            except Exception:
+                self.log.exception(
+                    "Unable to verify license %s for hold notification",
+                    license.identifier,
+                )
+                complete = False
+                continue
             if data is None:
+                complete = False
                 continue
             refreshed.append(data)
             verified_capacity += data.currently_available_loans or 0
 
         for data in refreshed:
             data.add_to_pool(self._db, licensepool)
+
+        if complete:
+            self.update_licensepool_and_hold_queue(licensepool)
+        else:
+            self.log.warning(
+                "Leaving pool %s availability and hold queue unchanged after a partial notification refresh",
+                licensepool.identifier,
+            )
 
         eligible: set[int] = set()
         for hold in ready_holds[:verified_capacity]:
