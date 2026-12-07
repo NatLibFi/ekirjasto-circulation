@@ -766,6 +766,7 @@ class LicensePool(Base):
         self,
         as_of: datetime.datetime | None = None,
         ignored_holds: set[Hold] | None = None,
+        force_unavailability: bool | None = None
     ):
         """
         Update the LicensePool with new availability information, based on the
@@ -785,6 +786,12 @@ class LicensePool(Base):
             for l in self.licenses
             if l.currently_available_loans is not None
         )
+
+        # We set to 0 because we know we are out of sync with the provider.
+        if force_unavailability:
+            logging.info(f"Forced {self.identifier} availability from {licenses_available} to 0.")
+            licenses_available = 0
+
         ignored_holds_ids = {h.id for h in (ignored_holds or set())}
         active_holds_ids = {h.id for h in self.holds_by_start_date()}
         patrons_in_hold_queue = len(active_holds_ids - ignored_holds_ids)
