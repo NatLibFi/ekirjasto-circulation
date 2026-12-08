@@ -5,6 +5,7 @@ import datetime
 import uuid
 from abc import ABC
 from collections.abc import Callable
+from dataclasses import dataclass
 from functools import cached_property, partial
 from typing import Any, TypeVar
 
@@ -68,6 +69,7 @@ from core.model import (
     Session,
     get_one,
 )
+from core.model.circulationevent import CirculationEvent
 from core.model.licensing import LicenseStatus
 from core.model.patron import Patron
 from core.opds_import import (
@@ -83,6 +85,20 @@ from core.util.datetime_helpers import to_utc, utc_now
 from core.util.http import HTTP, BadResponseException, RemoteIntegrationException
 from core.util.log import LoggerMixin
 from core.util.pydantic import HttpUrl
+
+
+@dataclass(frozen=True)
+class LicenseRefreshResult:
+    fetched: tuple[LicenseData, ...]
+    failed: tuple[License, ...]
+
+    @property
+    def complete(self) -> bool:
+        return not self.failed
+
+    @property
+    def verified_capacity(self) -> int:
+        return sum(data.currently_available_loans or 0 for data in self.fetched)
 
 
 class ODLAPIConstants:
@@ -738,7 +754,7 @@ class BaseODLAPI(
     def refresh_hold_availability(self, licensepool: LicensePool) -> set[int]:
         """Return ready hold IDs covered by freshly verified license capacity.
 
-        A complete source refresh also updates the pool and its hold queue.
+        The source refresh also updates the pool and its hold queue.
         Existing pickup reservations consume capacity even if their patrons
         have already been notified or have no push token.
         """
@@ -751,48 +767,11 @@ class BaseODLAPI(
         if not ready_holds:
             return set()
 
-        # We know we can trust unavailable licenses to really be unavailable
-        # so no need to refresh from source.
-        licenses = [
-            license
-            for license in licensepool.licenses
-            if not license.is_missing and license.status != LicenseStatus.unavailable
-        ]
-        refreshed: list[LicenseData] = []
-        verified_capacity = 0
-        complete = True
-        for license in licenses:
-            if not license.status_url:
-                complete = False
-                continue
-            try:
-                data = self._fetch_license_data(license)
-            except Exception:
-                self.log.exception(
-                    "Unable to verify license %s for hold notification",
-                    license.identifier,
-                )
-                complete = False
-                continue
-            if data is None:
-                complete = False
-                continue
-            refreshed.append(data)
-            verified_capacity += data.currently_available_loans or 0
-
-        for data in refreshed:
-            data.add_to_pool(self._db, licensepool)
-
-        if complete:
-            self.update_licensepool_and_hold_queue(licensepool)
-        else:
-            self.log.warning(
-                "Leaving pool %s availability and hold queue unchanged after a partial notification refresh",
-                licensepool.identifier,
-            )
+        result = self.refresh_license_data(licensepool)
+        self.apply_license_refresh_result(licensepool, result)
 
         eligible: set[int] = set()
-        for hold in ready_holds[:verified_capacity]:
+        for hold in ready_holds[: result.verified_capacity]:
             hold_id = hold.id
             if hold_id is not None and hold.position == 0:
                 eligible.add(hold_id)
@@ -811,25 +790,21 @@ class BaseODLAPI(
             self._get,
         )
 
-    def refresh_license_data(self, licensepool: LicensePool) -> tuple[int, int]:
-        """Refresh all source-backed licenses in a pool.
-
-        Returns (refreshed, attempted). A failed source request leaves that
-        license's last known data intact and does not prevent other licenses
-        from being refreshed.
-        """
-        refreshed = 0
-        attempted = 0
+    def refresh_license_data(self, licensepool: LicensePool) -> LicenseRefreshResult:
+        """Fetch current license data without changing local license or pool state."""
+        fetched: list[LicenseData] = []
+        failed: list[License] = []
         for license in licensepool.licenses:
-            if license.is_missing:
+            # Unavailable licenses stay unavailable and do not need a source check.
+            if license.status == LicenseStatus.unavailable:
                 continue
-            attempted += 1
             if not license.status_url:
                 self.log.warning(
                     "Unable to refresh license %s in pool %s without a status URL",
                     license.identifier,
                     licensepool.identifier,
                 )
+                failed.append(license)
                 continue
             try:
                 data = self._fetch_license_data(license)
@@ -839,12 +814,37 @@ class BaseODLAPI(
                     license.identifier,
                     licensepool.identifier,
                 )
+                failed.append(license)
                 continue
             if data is None:
+                failed.append(license)
                 continue
+            fetched.append(data)
+        return LicenseRefreshResult(tuple(fetched), tuple(failed))
+
+    def apply_license_refresh_result(
+        self,
+        licensepool: LicensePool,
+        result: LicenseRefreshResult,
+        ignored_holds: set[Hold] | None = None,
+    ) -> None:
+        """Apply fetched data and treat failed checks as zero available copies."""
+        for data in result.fetched:
             data.add_to_pool(self._db, licensepool)
-            refreshed += 1
-        return refreshed, attempted
+        for license in result.failed:
+            license.checkouts_available = 0
+        if not result.complete:
+            self.log.warning(
+                "License refresh for pool %s was partial: %s of %s licenses refreshed",
+                licensepool.identifier,
+                len(result.fetched),
+                len(result.fetched) + len(result.failed),
+            )
+        self.update_licensepool_and_hold_queue(
+            licensepool,
+            ignored_holds=ignored_holds,
+            as_of=utc_now() if result.complete else CirculationEvent.NO_DATE,
+        )
 
     def recalculate_holds_in_license_pool(
         self, licensepool: LicensePool, ignored_holds: set[Hold] | None = None
@@ -889,20 +889,18 @@ class BaseODLAPI(
         licensepool: LicensePool,
         ignored_holds: set[Hold] | None = None,
         refresh_source: bool = False,
+        as_of: datetime.datetime | object | None = None,
     ) -> None:
-        """Update availability information of the license pool and recaulculate its holds queue."""
+        """Update pool availability and recalculate its hold queue."""
         if refresh_source:
-            refreshed, attempted = self.refresh_license_data(licensepool)
-            if refreshed < attempted:
-                self.log.warning(
-                    "License refresh for pool %s was partial: %s of %s licenses refreshed",
-                    licensepool.identifier,
-                    refreshed,
-                    attempted,
-                )
-                return
+            result = self.refresh_license_data(licensepool)
+            self.apply_license_refresh_result(
+                licensepool, result, ignored_holds=ignored_holds
+            )
+            return
         licensepool.update_availability_from_licenses(
-            as_of=utc_now(), ignored_holds=ignored_holds
+            as_of=as_of if as_of is not None else utc_now(),
+            ignored_holds=ignored_holds,
         )
         self.recalculate_holds_in_license_pool(licensepool, ignored_holds=ignored_holds)
 
