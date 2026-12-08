@@ -88,6 +88,7 @@ class CirculationEvent(Base):
     CM_CHECKIN = "circulation_manager_check_in"
     CM_HOLD_PLACE = "circulation_manager_hold_place"
     CM_HOLD_RELEASE = "circulation_manager_hold_release"
+    CM_HOLD_PICKUP = "circulation_hold_pickup"
     CM_FULFILL = "circulation_manager_fulfill"
     CM_STREAMING_FULFILL = "circulation_stream_fulfill"
     # Events that we hear about from a distributor.
