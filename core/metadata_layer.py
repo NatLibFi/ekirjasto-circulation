@@ -553,6 +553,7 @@ class LicenseData(LicenseFunctions):
         expires: datetime.datetime | None = None,
         checkouts_left: int | None = None,
         terms_concurrency: int | None = None,
+        source_loans: int | None = None,
         total_checkouts: int | None = None,
         created: datetime.datetime | None = None,
         price_currency: str | None = None,
@@ -574,6 +575,7 @@ class LicenseData(LicenseFunctions):
         self.checkouts_left = checkouts_left
         self.checkouts_available = checkouts_available
         self.terms_concurrency = terms_concurrency
+        self.source_loans = source_loans
         self.total_checkouts = total_checkouts
         self.created = created
         self.price_currency = price_currency

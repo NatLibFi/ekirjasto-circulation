@@ -173,6 +173,13 @@ class License(Base, LicenseFunctions):
     # License info document terms.concurrency field
     terms_concurrency = Column(Integer)
 
+    # License info document active loans amount
+    source_loans = Column(Integer)
+
+    # For tracking license info document syncs
+    refreshed = Column(DateTime(timezone=True))
+    unsuccessful_refresh = Column(DateTime(timezone=True))
+
     license_type = Column(AlchemyEnum(LicenseType), nullable=True)
 
     # Values from the OPDS/ODL publication license metadata.

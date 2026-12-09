@@ -65,10 +65,13 @@ class LicenseReport(LoggerMixin):
         "License type",
         "License missing?",
         "License last checked",
+        "License refreshed",
+        "License unsuccessful refresh",
         "License checkouts left",
         "License checkouts available",
         "License concurrency",
         "Active loans",
+        "Source loans",
         "License expiration",
         "License status url",
         "License exhausted date",
@@ -189,12 +192,17 @@ class LicenseReport(LoggerMixin):
                     "License type": self._enum_value(license.license_type),
                     "License missing?": license.is_missing,
                     "License last checked": self._date(license.last_checked),
+                    "License refreshed": self._date(license.refreshed),
+                    "License unsuccessful refresh": self._date(
+                        license.unsuccessful_refresh
+                    ),
                     "License checkouts left": license.checkouts_left,
                     "License checkouts available": license.checkouts_available,
                     "License concurrency": license.terms_concurrency,
                     "Active loans": loan_counts.get(license.id, 0)
                     if license.id is not None
                     else 0,
+                    "Source loans": license.source_loans,
                     "License expiration": self._date(license.expires),
                     "License status url": license.status_url,
                     "License exhausted date": self._date(license.availability_since),

@@ -805,6 +805,7 @@ class BaseODLAPI(
                     licensepool.identifier,
                 )
                 failed.append(license)
+                license.unsuccessful_refresh = utc_now()
                 continue
             try:
                 data = self._fetch_license_data(license)
@@ -815,10 +816,14 @@ class BaseODLAPI(
                     licensepool.identifier,
                 )
                 failed.append(license)
+                license.unsuccessful_refresh = utc_now()
                 continue
             if data is None:
                 failed.append(license)
+                license.unsuccessful_refresh = utc_now()
                 continue
+            license.refreshed = utc_now()
+            license.unsuccessful_refresh = None
             fetched.append(data)
         return LicenseRefreshResult(tuple(fetched), tuple(failed))
 
@@ -1093,6 +1098,7 @@ class BaseODLImporter(BaseOPDSImporter[SettingsType], ABC):
             checkouts_available=document.checkouts.available,
             status=document.status,
             terms_concurrency=document.terms.concurrency,
+            source_loans=len(document.checkouts.active),
             **(metadata or {}),
             content_types=list(document.formats),
         )
