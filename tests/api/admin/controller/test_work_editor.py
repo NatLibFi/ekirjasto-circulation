@@ -97,6 +97,9 @@ class TestWorkController:
         license_.availability_status = "available"
         license_.availability_since = datetime_utc(2025, 7, 3, 8, 22, 26)
         license_.availability_reason = None
+        license_.source_loans = 3
+        license_.refreshed = datetime_utc(2025, 7, 3, 8, 22, 26)
+        license_.unsuccessful_refresh = datetime_utc(2025, 7, 4, 8, 22, 26)
         patron = work_fixture.ctrl.db.patron()
         loan, _ = license_.loan_to(
             patron,
@@ -127,6 +130,12 @@ class TestWorkController:
         license_data = pool_data["licenses"][0]
         assert license_data["total_checkouts"] == 26
         assert license_data["created"] == license_.created.isoformat()
+        assert license_data["source_loans"] == 3
+        assert license_data["refreshed"] == license_.refreshed.isoformat()
+        assert (
+            license_data["unsuccessful_refresh"]
+            == license_.unsuccessful_refresh.isoformat()
+        )
         assert license_data["price"] == {"currency": "USD", "value": 12.75}
         assert license_data["order"] == {
             "name": "Order name",

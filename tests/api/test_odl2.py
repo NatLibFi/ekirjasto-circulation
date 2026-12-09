@@ -20,6 +20,7 @@ from core.model import (
     Edition,
     EditionConstants,
     Hold,
+    License,
     LicensePool,
     LicensePoolDeliveryMechanism,
     Loan,
@@ -41,6 +42,7 @@ from tests.fixtures.api_odl import (
     LicenseInfoHelper,
     MockGet,
     ODLAPIFilesFixture,
+    mirror_local_license_state,
 )
 from tests.fixtures.database import DatabaseTransactionFixture
 from tests.fixtures.odl import ODL2ApiFixture
@@ -1161,10 +1163,22 @@ class TestODL2Importer:
 
 
 class TestODL2API:
+    @staticmethod
+    def enable_license_refresh(
+        odl2_api_fixture: ODL2ApiFixture, pool: LicensePool
+    ) -> None:
+        """Make the fixture license refresh successfully from its current state."""
+        for license_ in pool.licenses:
+            license_.status_url = "https://example.com/status"
+        mirror_local_license_state(odl2_api_fixture.api)
+
     def test_loan_limit(self, odl2_api_fixture: ODL2ApiFixture):
         """Test the loan limit collection setting"""
         # Set the loan limit
         odl2_api_fixture.api.loan_limit = 1
+        self.enable_license_refresh(
+            odl2_api_fixture, odl2_api_fixture.work.active_license_pool()
+        )
 
         with odl2_api_fixture.mock_http.patch():
             response = odl2_api_fixture.checkout(
@@ -1193,6 +1207,9 @@ class TestODL2API:
         """Test the hold limit collection setting"""
         # Set the hold limit
         odl2_api_fixture.api.hold_limit = 1
+        self.enable_license_refresh(
+            odl2_api_fixture, odl2_api_fixture.work.active_license_pool()
+        )
 
         patron1 = db.patron()
 
@@ -1215,6 +1232,7 @@ class TestODL2API:
         work2: Work = odl2_api_fixture.create_work(odl2_api_fixture.collection)
         # Generate a license
         odl2_api_fixture.setup_license(work2)
+        self.enable_license_refresh(odl2_api_fixture, work2.active_license_pool())
 
         # Do the same, patron1 checkout and test patron hold
         pool = work2.active_license_pool()

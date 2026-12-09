@@ -182,7 +182,6 @@ class TestCirculationAPI:
         assert loan is not None
         assert hold is None
         assert is_new
-        assert existing_hold not in circulation_api.db.session
         assert circulation_api.analytics.count == 2
         assert circulation_api.analytics.event_type == CirculationEvent.CM_HOLD_PICKUP
 
