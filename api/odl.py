@@ -493,8 +493,8 @@ class BaseODLAPI(
 
         # No best available licenses were found in the first place or, for some reason, there's no status.
         if license_ is None or loan_status is None:
-            # Instantly update information but force the unavailability.
-            licensepool.update_availability_from_licenses(force_unavailability=True)
+            # Instantly update availability.
+            licensepool.update_availability_from_licenses()
             # If we have a hold, it means we thought the book was available, but it wasn't.
             if hold:
                 # The hold still exists, so include it when returning ready holds
