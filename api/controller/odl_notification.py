@@ -14,7 +14,6 @@ from api.problem_details import (
     INVALID_LOAN_FOR_ODL_NOTIFICATION,
     NO_ACTIVE_LOAN,
 )
-from core.model import get_one
 from core.model.credential import Credential
 from core.model.licensing import License
 from core.model.patron import Loan, Patron
@@ -50,12 +49,6 @@ class ODLNotificationController(CirculationManagerController):
             .one_or_none()
         )
         return loan
-
-    # TODO: This method is deprecated and should be removed once all the loans
-    #   created using the old endpoint have expired.
-    def notify_deprecated(self, loan_id: int) -> Response:
-        loan = get_one(self._db, Loan, id=loan_id)
-        return self._process_notification(loan)
 
     def notify(
         self, patron_identifier: str | None, license_identifier: str | None
