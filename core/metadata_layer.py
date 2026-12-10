@@ -40,11 +40,7 @@ from core.model import (
     get_one,
     get_one_or_create,
 )
-from core.model.licensing import (
-    LicenseFunctions,
-    LicenseStatus,
-    license_type_for,
-)
+from core.model.licensing import LicenseFunctions, LicenseStatus, license_type_for
 from core.util import LanguageCodes
 from core.util.datetime_helpers import to_utc, utc_now
 from core.util.median import median

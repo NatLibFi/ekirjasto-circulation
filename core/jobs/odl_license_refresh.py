@@ -50,9 +50,12 @@ class ODLLicenseRefreshScript(Script):
 
             refreshed = skipped = failed = updated_pools = 0
             for pool in pools:
-                pool_refreshed, pool_skipped, pool_failed, pool_updated = (
-                    self._refresh_pool(api, pool)
-                )
+                (
+                    pool_refreshed,
+                    pool_skipped,
+                    pool_failed,
+                    pool_updated,
+                ) = self._refresh_pool(api, pool)
                 refreshed += pool_refreshed
                 skipped += pool_skipped
                 failed += pool_failed

@@ -7,7 +7,7 @@ from abc import ABC
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cached_property, partial
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 import dateutil
 from dependency_injector.wiring import Provide, inject
@@ -913,7 +913,10 @@ class BaseODLAPI(
             )
             return
         licensepool.update_availability_from_licenses(
-            as_of=as_of if as_of is not None else utc_now(),
+            as_of=cast(
+                datetime.datetime | None,
+                as_of if as_of is not None else utc_now(),
+            ),
             ignored_holds=ignored_holds,
         )
         self.recalculate_holds_in_license_pool(licensepool, ignored_holds=ignored_holds)
