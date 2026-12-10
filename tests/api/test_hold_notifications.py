@@ -412,7 +412,7 @@ class TestVerifiedHoldNotifications:
         assert older.position == 0
         assert older.end is not None
         assert newer.position == 1
-        assert newer.end is None
+        assert newer.end is not None
         self.queue_license(fixture, available=1)
 
         with fixture.mock_http.patch(), patch(
