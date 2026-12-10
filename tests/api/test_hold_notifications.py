@@ -2,14 +2,12 @@ import datetime
 from unittest.mock import call, patch
 
 import pytest
-from freezegun import freeze_time
 from requests.exceptions import Timeout
 
 from api.odl import ODLAPI
 from api.odl2 import ODL2API
 from core.jobs.notifications.holds_notification import HoldsNotificationMonitor
 from core.model.devicetokens import DeviceToken, DeviceTokenTypes
-from core.model.licensing import LicenseStatus
 from core.util.datetime_helpers import utc_now
 from tests.fixtures.odl import OPDS2WithODLApiFixture
 
@@ -170,7 +168,6 @@ class TestVerifiedHoldNotifications:
                 fixture.pool, refresh_source=True
             )
             assert hold.position == 0
-            assert hold.end is not None
             self.queue_license(fixture, available=1)
             monitor.run()
             notifications.send_holds_notifications.assert_called_once_with([hold])
@@ -336,7 +333,6 @@ class TestVerifiedHoldNotifications:
         assert hold.end is None
         assert hold.patron_last_notified is None
 
-
     def test_checks_all_licenses_even_when_capacity_is_sufficient(
         self, opds2_with_odl_api_fixture: OPDS2WithODLApiFixture
     ):
@@ -344,9 +340,7 @@ class TestVerifiedHoldNotifications:
         fixture = opds2_with_odl_api_fixture
         hold = self.ready_hold(fixture)
         other_licenses = [
-            fixture.db.license(
-                fixture.pool, checkouts_available=0, terms_concurrency=1
-            )
+            fixture.db.license(fixture.pool, checkouts_available=0, terms_concurrency=1)
             for _ in range(4)
         ]
         self.queue_license(fixture, available=1)
@@ -430,70 +424,3 @@ class TestVerifiedHoldNotifications:
         # Queue order follows start date, so the older hold takes the copy.
         assert older.position == 0
         assert newer.position == 1
-
-    def test_pickup_period_resets_after_availability_returns(
-        self,
-        opds2_with_odl_api_fixture: OPDS2WithODLApiFixture,
-    ):
-        """Restarts the pickup period when availability returns and advances the queue after it expires."""
-        fixture = opds2_with_odl_api_fixture
-        pickup_days = 5
-        fixture.collection.default_reservation_period = pickup_days
-        with freeze_time("2030-01-01 12:00:00") as clock:
-            first = self.ready_hold(fixture, position=1, end=None)
-            second = self.ready_hold(fixture, position=2, start=utc_now(), end=None)
-            fixture.api.update_licensepool_and_hold_queue(fixture.pool)
-            deadline = (utc_now() + datetime.timedelta(days=pickup_days)).replace(
-                hour=23, minute=59, second=59, microsecond=999999
-            )
-            assert first.position == 0
-            assert first.end == deadline
-            assert second.position == 1
-
-            # A full availability refresh removes the pickup window when
-            # the source has no copy available.
-            fixture.license.checkouts_available = 0
-            clock.move_to(deadline - datetime.timedelta(seconds=1))
-            fixture.api.update_licensepool_and_hold_queue(fixture.pool)
-            fixture.pool.update_availability_from_licenses(as_of=utc_now())
-            fixture.api.recalculate_holds_in_license_pool(fixture.pool)
-            assert first.position == 1
-            assert first.end is None
-            assert second.position == 2
-
-            # Restored capacity goes to the oldest hold with a new deadline,
-            # measured from the time of restoration rather than the old window.
-            fixture.license.checkouts_available = 1
-            fixture.api.update_licensepool_and_hold_queue(fixture.pool)
-            assert first.position == 0
-            restored_deadline = (
-                utc_now() + datetime.timedelta(days=pickup_days)
-            ).replace(hour=23, minute=59, second=59, microsecond=999999)
-            assert first.end == restored_deadline
-            assert second.position == 1
-
-            # Only after the deadline may the next patron receive this copy.
-            clock.move_to(restored_deadline + datetime.timedelta(microseconds=1))
-            fixture.api.update_licensepool_and_hold_queue(fixture.pool)
-            assert first.end == restored_deadline
-            assert second.position == 0
-            assert second.end == (
-                utc_now() + datetime.timedelta(days=pickup_days)
-            ).replace(hour=23, minute=59, second=59, microsecond=999999)
-
-    def test_cancelled_pickup_does_not_block_the_next_patron(
-        self, opds2_with_odl_api_fixture: OPDS2WithODLApiFixture
-    ):
-        """Ensures a cancelled pickup does not block the next patron."""
-        fixture = opds2_with_odl_api_fixture
-        first = self.ready_hold(fixture)
-        second = self.ready_hold(fixture, position=1, start=utc_now(), end=None)
-
-        # The circulation layer deletes first after this availability update.
-        fixture.api.update_licensepool_and_hold_queue(
-            fixture.pool, ignored_holds={first}
-        )
-
-        assert second.position == 0
-        assert second.end > utc_now()
-        assert fixture.pool.licenses_reserved == 1

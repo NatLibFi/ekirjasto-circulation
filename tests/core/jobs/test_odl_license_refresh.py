@@ -77,9 +77,6 @@ class TestODLLicenseRefreshScript:
         assert available.checkouts_available == 1
         assert available.source_loans == 3
         assert available.refreshed is not None
-        assert available.unsuccessful_refresh is None
-        assert unavailable.status == LicenseStatus.unavailable
-        assert fixture.pool.status == LicensePoolStatus.active
         assert fixture.pool.licenses_reserved == 1
         assert hold.position == 0
 

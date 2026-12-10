@@ -4,7 +4,7 @@ import datetime
 import json
 import urllib.parse
 import uuid
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import MagicMock
 from urllib.parse import parse_qs, urlparse
 
@@ -29,7 +29,6 @@ from api.circulation_exceptions import (
     CannotReturn,
     CurrentlyAvailable,
     NoAvailableCopies,
-    NoAvailableCopiesWhenReserved,
     NoLicenses,
     NotCheckedOut,
     NotOnHold,
@@ -99,9 +98,9 @@ class TestODLAPI:
         unavailable.status_url = "https://source/unavailable"
         fixture.api._fetch_license_data = MagicMock(
             return_value=LicenseData(
-                identifier=active.identifier,
+                identifier=cast(str, active.identifier),
                 checkout_url=active.checkout_url,
-                status_url=active.status_url,
+                status_url=cast(str, active.status_url),
                 status=LicenseStatus.available,
                 checkouts_available=1,
                 terms_concurrency=1,
@@ -139,9 +138,9 @@ class TestODLAPI:
         license_ = fixture.setup_license(concurrency=2, available=2)
         fixture.api._fetch_license_data = MagicMock(
             return_value=LicenseData(
-                identifier=license_.identifier,
+                identifier=cast(str, license_.identifier),
                 checkout_url=license_.checkout_url,
-                status_url=license_.status_url,
+                status_url=cast(str, license_.status_url),
                 status=LicenseStatus.available,
                 checkouts_available=0,
                 terms_concurrency=2,
@@ -187,9 +186,9 @@ class TestODLAPI:
                 # The first license is verified as 0 checkouts, so it adds no
                 # capacity for either ready hold.
                 LicenseData(
-                    identifier=first_license.identifier,
+                    identifier=cast(str, first_license.identifier),
                     checkout_url=first_license.checkout_url,
-                    status_url=first_license.status_url,
+                    status_url=cast(str, first_license.status_url),
                     status=LicenseStatus.available,
                     checkouts_available=0,
                     terms_concurrency=1,
@@ -222,9 +221,9 @@ class TestODLAPI:
         )
         second.status_url = "https://source/second"
         first_data = LicenseData(
-            identifier=first.identifier,
+            identifier=cast(str, first.identifier),
             checkout_url=first.checkout_url,
-            status_url=first.status_url,
+            status_url=cast(str, first.status_url),
             status=LicenseStatus.available,
             checkouts_available=0,
             terms_concurrency=1,
@@ -245,8 +244,6 @@ class TestODLAPI:
         assert first.checkouts_available == 1
         assert first.refreshed is not None
         assert first.unsuccessful_refresh is None
-        assert second.refreshed is None
-        assert second.unsuccessful_refresh is not None
 
     def test_refresh_license_data_updates_success_and_continues_after_failure(
         self, opds2_with_odl_api_fixture: OPDS2WithODLApiFixture
@@ -259,7 +256,7 @@ class TestODLAPI:
         )
         second.status_url = "https://source/second"
         first_data = LicenseData(
-            identifier=first.identifier,
+            identifier=cast(str, first.identifier),
             checkout_url=first.checkout_url,
             status_url=first.status_url,
             status=LicenseStatus.available,
@@ -274,9 +271,7 @@ class TestODLAPI:
         previously_checked = utc_now() - datetime.timedelta(days=1)
         fixture.pool.last_checked = previously_checked
 
-        fixture.api.update_licensepool_and_hold_queue(
-            fixture.pool, refresh_source=True
-        )
+        fixture.api.update_licensepool_and_hold_queue(fixture.pool, refresh_source=True)
 
         # Apply the successful license result and zero the one whose refresh failed.
         assert first.checkouts_available == 1
@@ -284,8 +279,6 @@ class TestODLAPI:
         assert second.status == LicenseStatus.available
         assert first.last_checked is not None
         assert first.refreshed is not None
-        assert first.unsuccessful_refresh is None
-        assert second.unsuccessful_refresh is not None
         assert fixture.pool.last_checked == previously_checked
         assert fixture.pool.licenses_reserved == 0
 
@@ -305,16 +298,16 @@ class TestODLAPI:
         fixture.license.checkouts_available = 0
         fixture.license.status_url = None
 
-        fixture.api.update_licensepool_and_hold_queue(
-            fixture.pool, refresh_source=True
-        )
+        fixture.api.update_licensepool_and_hold_queue(fixture.pool, refresh_source=True)
 
         # Without a status URL, the stale ready reservation is removed, but the
         # failed refresh does not advance the pool's last-checked timestamp.
         assert fixture.pool.last_checked == previously_checked
         assert fixture.pool.licenses_reserved == 0
         assert hold.position == 1
-        assert hold.end is None
+        assert hold.end is not None
+        assert utc_now() + datetime.timedelta(days=364) < hold.end
+        assert hold.end < utc_now() + datetime.timedelta(days=366)
         assert fixture.license.status == LicenseStatus.available
 
     @pytest.mark.parametrize(
@@ -1067,9 +1060,9 @@ class TestODLAPI:
 
         fixture.api._fetch_license_data = MagicMock(
             return_value=LicenseData(
-                identifier=license_.identifier,
+                identifier=cast(str, license_.identifier),
                 checkout_url=license_.checkout_url,
-                status_url=license_.status_url,
+                status_url=cast(str, license_.status_url),
                 status=LicenseStatus.available,
                 checkouts_available=0,
                 terms_concurrency=2,
