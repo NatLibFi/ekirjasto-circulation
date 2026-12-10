@@ -993,9 +993,7 @@ class BaseODLAPI(
         loan.license.checkin()
         self.log.info(f"Deleting loan #{loan.id}")
         _db.delete(loan)
-        self.update_licensepool_and_hold_queue(
-            loan.license_pool, refresh_source=True
-        )
+        self.update_licensepool_and_hold_queue(loan.license_pool, refresh_source=True)
 
 
 class ODLAPI(
