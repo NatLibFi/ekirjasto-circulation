@@ -36,6 +36,7 @@ class MockBaseCirculationAPI(BaseCirculationAPI):
         self.CAN_REVOKE_HOLD_WHEN_RESERVED = can_revoke_hold_when_reserved
         self.responses: dict[str, list[Any]] = defaultdict(list)
         self.availability_updated_for: list[LicensePool] = []
+        self.availability_refresh_requested_for: list[LicensePool] = []
         self.data_source_name = data_source_name
 
     @classmethod
@@ -128,9 +129,13 @@ class MockBaseCirculationAPI(BaseCirculationAPI):
             raise response
         return response
 
-    # Only called TestODLNotificationController
-    def delete_expired_loan(self, loan):
-        self.availability_updated_for.append(loan.license_pool)
+    # Only called by TestODLNotificationController.
+    def update_licensepool_and_hold_queue(
+        self, licensepool, refresh_source=False, **kwargs
+    ):
+        self.availability_updated_for.append(licensepool)
+        if refresh_source:
+            self.availability_refresh_requested_for.append(licensepool)
 
 
 class MockCirculationAPI(CirculationAPI):

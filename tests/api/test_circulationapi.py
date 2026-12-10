@@ -1019,6 +1019,50 @@ class TestCirculationAPI:
         assert 1 == circulation_api.analytics.count
         assert CirculationEvent.CM_CHECKIN == circulation_api.analytics.event_type
 
+    def test_distributor_checkin(self, circulation_api: CirculationAPIFixture):
+        license = circulation_api.db.license(
+            circulation_api.pool, checkouts_available=0, terms_concurrency=1
+        )
+        loan, _ = circulation_api.pool.loan_to(circulation_api.patron)
+        loan.license = license
+
+        circulation_api.circulation.distributor_checkin(loan)
+
+        assert (
+            circulation_api.circulation._db.query(Loan)
+            .filter(Loan.id == loan.id)
+            .one_or_none()
+            is None
+        )
+        assert 1 == circulation_api.analytics.count
+        assert CirculationEvent.CM_CHECKIN == circulation_api.analytics.event_type
+        assert 1 == license.checkouts_available
+        assert [circulation_api.pool] == circulation_api.remote.availability_updated_for
+        assert [circulation_api.pool] == (
+            circulation_api.remote.availability_refresh_requested_for
+        )
+
+    def test_distributor_checkin_without_api(
+        self, circulation_api: CirculationAPIFixture
+    ):
+        license = circulation_api.db.license(
+            circulation_api.pool, checkouts_available=0, terms_concurrency=1
+        )
+        loan, _ = circulation_api.pool.loan_to(circulation_api.patron)
+        loan.license = license
+        circulation_api.circulation.api_for_license_pool = MagicMock(return_value=None)
+
+        with pytest.raises(TypeError, match="No API for licensepool"):
+            circulation_api.circulation.distributor_checkin(loan)
+
+        assert (
+            circulation_api.circulation._db.query(Loan)
+            .filter(Loan.id == loan.id)
+            .one_or_none()
+            is loan
+        )
+        assert circulation_api.analytics.count == 0
+
     @pytest.mark.parametrize("open_access", [True, False])
     def test_release_hold(self, circulation_api: CirculationAPIFixture, open_access):
         circulation_api.pool.open_access = open_access

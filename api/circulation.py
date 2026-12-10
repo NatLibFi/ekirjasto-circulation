@@ -1677,6 +1677,61 @@ class CirculationAPI:
         # at this point.
         return True
 
+    def distributor_checkin(self, loan: Loan) -> None:
+        """Remove a loan returned by its distributor and update availability."""
+        licensepool = loan.license_pool
+        api = self.api_for_license_pool(licensepool)
+        if api is None:
+            self.log.error(
+                "No API available to process distributor check-in for loan #%s.",
+                loan.id,
+            )
+            raise TypeError(f"No API for licensepool: {licensepool}")
+
+        # Finland: Calculate the duration of the loan.
+        duration = None
+        now = utc_now()
+        if loan.start is not None:
+            try:
+                time_difference = now - loan.start
+                duration = math.floor(time_difference.total_seconds())
+
+            except Exception:
+                self.log.warning(
+                    f"Could not calculate duration of loan with start time #{loan.start}."
+                )
+
+        if duration is None:
+            # If the loan has no usable start time, assume it began one
+            # collection loan period before the distributor check-in.
+            loan_period = licensepool.collection.default_loan_period(
+                loan.patron.library
+            )
+            assumed_start = now - datetime.timedelta(days=loan_period)
+            duration = math.floor((now - assumed_start).total_seconds())
+
+        __transaction = self._db.begin_nested()
+        self.log.info(f"In distributor_checkin(), deleting loan #{loan.id}")
+        loan.license.checkin()
+        self._db.delete(loan)
+        __transaction.commit()
+        # Send out an analytics event to record the check-in.
+        self._collect_event(
+            loan.patron,
+            licensepool,
+            CirculationEvent.CM_CHECKIN,
+            include_neighborhood=True,
+            duration=duration,
+        )
+
+        # And finally update the licensepool availability.
+        refresh_licensepool = getattr(api, "update_licensepool_and_hold_queue", None)
+        if not callable(refresh_licensepool):
+            raise TypeError(
+                f"API for licensepool {licensepool} cannot refresh availability."
+            )
+        refresh_licensepool(licensepool, refresh_source=True)
+
     def release_hold(
         self, patron: Patron, pin: str, licensepool: LicensePool
     ) -> Literal[True]:

@@ -12,7 +12,7 @@ from api.problem_details import (
     INVALID_LOAN_FOR_ODL_NOTIFICATION,
     NO_ACTIVE_LOAN,
 )
-from core.model import Collection, License, Loan, Patron
+from core.model import CirculationEvent, Collection, License, Loan, Patron
 from core.util.datetime_helpers import utc_now
 from tests.fixtures.api_controller import ControllerFixture
 from tests.fixtures.database import DatabaseTransactionFixture
@@ -202,10 +202,12 @@ class TestODLNotificationController:
             pytest.param(ODL2API.label(), id="ODL 2.x collection"),
         ],
     )
+    @pytest.mark.parametrize("has_start", [True, False])
     @freeze_time()
     def test_notify_success(
         self,
         protocol,
+        has_start: bool,
         controller_fixture: ControllerFixture,
         odl_fixture: ODLFixture,
     ):
@@ -215,6 +217,8 @@ class TestODLNotificationController:
         patron, patron_identifier = odl_fixture.create_patron()
         license = odl_fixture.create_license()
         loan = odl_fixture.create_loan(license=license, patron=patron)
+        if not has_start:
+            loan.start = None
 
         license.checkouts_available = 0
 
@@ -242,6 +246,28 @@ class TestODLNotificationController:
                 db.default_library().id
             ].api_for_license_pool(loan.license_pool)
             assert [loan.license_pool] == api.availability_updated_for
+            assert [loan.license_pool] == api.availability_refresh_requested_for
+            assert license.checkouts_available == 1
+
+        checkin_events = (
+            db.session.query(CirculationEvent)
+            .filter(
+                CirculationEvent.license_pool_id == loan.license_pool.id,
+                CirculationEvent.type == CirculationEvent.CM_CHECKIN,
+            )
+            .all()
+        )
+        assert len(checkin_events) == 1
+        expected_duration = (
+            0
+            if has_start
+            else odl_fixture.collection.default_loan_period(odl_fixture.library)
+            * 24
+            * 60
+            * 60
+        )
+        assert checkin_events[0].duration == expected_duration
+        assert db.session.query(Loan).filter(Loan.id == loan.id).one_or_none() is None
 
     def test_notify_errors(
         self, controller_fixture: ControllerFixture, odl_fixture: ODLFixture

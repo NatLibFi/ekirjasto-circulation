@@ -60,7 +60,6 @@ class ODLNotificationController(CirculationManagerController):
         return self._process_notification(loan)
 
     def _process_notification(self, loan: Loan | None) -> Response:
-        library = flask.request.library  # type: ignore
         status_doc_json = flask.request.data
 
         try:
@@ -88,9 +87,6 @@ class ODLNotificationController(CirculationManagerController):
             # We might be out of sync with the distributor. Mark the loan as expired and update the license pool.
             if not status_doc.active:
                 self.log.info(f"Loan status was {status_doc.status}, will delete loan")
-                api = self.manager.circulation_apis[library.id].api_for_license_pool(
-                    loan.license_pool
-                )
-                api.delete_expired_loan(loan)
+                self.circulation.distributor_checkin(loan)
 
         return Response(_("Success"), 200)
