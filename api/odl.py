@@ -872,10 +872,12 @@ class BaseODLAPI(
 
         assert self.collection is not None
         default_reservation_period = self.collection.default_reservation_period
-        # Keep the existing deadline for holds that remain ready.
         for hold in ready_for_checkout:
-            if hold.position == 0 and hold.end is not None and hold.end > now:
+            # Keep the existing deadline for holds that remain ready.
+            if hold.position == 0 and hold.end is not None:
                 continue
+            # Newly ready holds are set a deadline according to library settings.
+
             hold.position = 0
             hold.end = (
                 now + datetime.timedelta(days=default_reservation_period)
@@ -884,10 +886,17 @@ class BaseODLAPI(
         # Update the rest of the queue.
         for idx, hold in enumerate(waiting):
             position = idx + 1
+            was_ready = hold.position == 0
             if hold.position != position:
                 hold.position = position
-            if hold.end is not None:
-                hold.end = None
+            if was_ready:
+                # A hold returning from ready status (availability changed) gets a
+                # fresh one-year deadline.
+                hold.end = now + datetime.timedelta(days=365)
+            # If no end date is set, set it now according to E-kirjasto's one year
+            # expiration limit.
+            elif hold.end is None:
+                hold.end = now + datetime.timedelta(days=365)
 
     def update_licensepool_and_hold_queue(
         self,

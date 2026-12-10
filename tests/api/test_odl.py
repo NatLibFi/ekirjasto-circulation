@@ -157,8 +157,9 @@ class TestODLAPI:
         assert fixture.pool.licenses_reserved == 0
         assert fixture.pool.patrons_in_hold_queue == 3
         assert [first.position, second.position, third.position] == [1, 2, 3]
-        assert first.end is None
-        assert second.end is None
+        assert first.end == now + datetime.timedelta(days=365)
+        assert second.end == now + datetime.timedelta(days=365)
+        assert third.end == now + datetime.timedelta(days=365)
         fixture.api._fetch_license_data.assert_called_once_with(license_)
 
     @freeze_time()
@@ -205,8 +206,8 @@ class TestODLAPI:
         assert eligible == set()
         assert fixture.pool.licenses_reserved == 0
         assert [first.position, second.position] == [1, 2]
-        assert first.end is None
-        assert second.end is None
+        assert first.end == now + datetime.timedelta(days=365)
+        assert second.end == now + datetime.timedelta(days=365)
         assert first_license.checkouts_available == 0
         assert second_license.checkouts_available == 0
         assert second_license.status == LicenseStatus.available
@@ -748,6 +749,32 @@ class TestODLAPI:
             0 == opds2_with_odl_api_fixture.pool.patrons_in_hold_queue
         )  # CirculationAPI removes the hold.
 
+    def test_releasing_hold_does_not_block_the_next_patron(
+        self, opds2_with_odl_api_fixture: OPDS2WithODLApiFixture
+    ) -> None:
+        """Promotes the next hold while the released hold is being removed."""
+        fixture = opds2_with_odl_api_fixture
+        first, _ = fixture.pool.on_hold_to(
+            fixture.db.patron(),
+            start=utc_now() - datetime.timedelta(days=1),
+            end=utc_now() + datetime.timedelta(days=1),
+            position=0,
+        )
+        second, _ = fixture.pool.on_hold_to(
+            fixture.db.patron(), start=utc_now(), end=None, position=1
+        )
+        fixture.setup_license(concurrency=1, available=1, left=5)
+
+        # CirculationAPI deletes the released hold after this queue update.
+        fixture.api.update_licensepool_and_hold_queue(
+            fixture.pool, ignored_holds={first}
+        )
+
+        assert second.position == 0
+        assert second.end is not None
+        assert second.end > utc_now()
+        assert fixture.pool.licenses_reserved == 1
+
     def test_checkout_expired_hold(
         self,
         db: DatabaseTransactionFixture,
@@ -1002,14 +1029,16 @@ class TestODLAPI:
             opds2_with_odl_api_fixture.api_checkout()
         assert db.session.query(Hold).count() == 2
 
-        # No source-verified copies remain, so both holds are waiting without deadlines.
+        # Requeued ready holds receive a year; waiting holds keep their deadline.
         assert opds2_with_odl_api_fixture.pool.licenses_available == 0
         assert opds2_with_odl_api_fixture.pool.licenses_reserved == 0
         assert opds2_with_odl_api_fixture.pool.patrons_in_hold_queue == 2
         assert hold.position == 1
-        assert hold.end is None
+        assert hold.end is not None
+        assert utc_now() + datetime.timedelta(days=364) < hold.end
+        assert hold.end < utc_now() + datetime.timedelta(days=366)
         assert hold2.position == 2
-        assert hold2.end is None
+        assert hold2.end == now + datetime.timedelta(days=365)
 
     @freeze_time()
     def test_checkout_requeues_two_ready_holds_when_source_has_no_copies(
@@ -1057,9 +1086,9 @@ class TestODLAPI:
         assert fixture.pool.licenses_reserved == 0
         assert fixture.pool.patrons_in_hold_queue == 3
         assert [first.position, second.position, third.position] == [1, 2, 3]
-        assert first.end is None
-        assert second.end is None
-        assert third.end is None
+        assert first.end == now + datetime.timedelta(days=365)
+        assert second.end == now + datetime.timedelta(days=365)
+        assert third.end == now + datetime.timedelta(days=365)
 
     @pytest.mark.parametrize(
         "response_type",
@@ -1744,6 +1773,98 @@ class TestODLAPI:
         assert 1 == opds2_with_odl_api_fixture.pool.licenses_available
         assert 1 == opds2_with_odl_api_fixture.license.checkouts_available
         refresh.assert_called_once_with(opds2_with_odl_api_fixture.pool)
+
+    def test_restarts_pickup_period_when_reserved_copy_becomes_available_again(
+        self, opds2_with_odl_api_fixture: OPDS2WithODLApiFixture
+    ) -> None:
+        """Restarts a pickup period when a reserved copy becomes available again."""
+        fixture = opds2_with_odl_api_fixture
+        pickup_days = 5
+        fixture.collection.default_reservation_period = pickup_days
+
+        with freeze_time("2030-01-01 12:00:00") as clock:
+            first, _ = fixture.pool.on_hold_to(
+                fixture.db.patron(), position=1, end=None
+            )
+            second, _ = fixture.pool.on_hold_to(
+                fixture.db.patron(), position=2, start=utc_now(), end=None
+            )
+            fixture.api.update_licensepool_and_hold_queue(fixture.pool)
+            first_deadline = (utc_now() + datetime.timedelta(days=pickup_days)).replace(
+                hour=23, minute=59, second=59, microsecond=999999
+            )
+            assert first.position == 0
+            assert first.end == first_deadline
+            assert second.position == 1
+
+            # With no available copy, the first hold returns to the queue.
+            fixture.license.checkouts_available = 0
+            clock.move_to(first_deadline - datetime.timedelta(seconds=1))
+            fixture.api.update_licensepool_and_hold_queue(fixture.pool)
+            assert first.position == 1
+            assert first.end == utc_now() + datetime.timedelta(days=365)
+            assert second.position == 2
+
+            # When a copy returns, the first hold gets a fresh pickup period.
+            fixture.license.checkouts_available = 1
+            fixture.api.update_licensepool_and_hold_queue(fixture.pool)
+            restored_deadline = (
+                utc_now() + datetime.timedelta(days=pickup_days)
+            ).replace(hour=23, minute=59, second=59, microsecond=999999)
+            assert first.position == 0
+            assert first.end == restored_deadline
+            assert second.position == 1
+
+            # After that period expires, the next hold gets the available copy.
+            clock.move_to(restored_deadline + datetime.timedelta(microseconds=1))
+            fixture.api.update_licensepool_and_hold_queue(fixture.pool)
+            assert first.end == restored_deadline
+            assert second.position == 0
+            assert second.end == (
+                utc_now() + datetime.timedelta(days=pickup_days)
+            ).replace(hour=23, minute=59, second=59, microsecond=999999)
+
+    def test_recalculation_preserves_and_assigns_hold_deadlines(
+        self, opds2_with_odl_api_fixture: OPDS2WithODLApiFixture
+    ) -> None:
+        """Preserves an existing deadline and assigns one to a newly reserved hold."""
+        fixture = opds2_with_odl_api_fixture
+        pickup_days = 5
+        fixture.collection.default_reservation_period = pickup_days
+
+        with freeze_time("2030-01-01 12:00:00"):
+            previous_deadline = datetime.datetime(2030, 1, 2, tzinfo=datetime.UTC)
+            queued_deadline = datetime.datetime(2030, 1, 10, tzinfo=datetime.UTC)
+            previously_reserved, _ = fixture.pool.on_hold_to(
+                fixture.db.patron(),
+                position=0,
+                start=utc_now() - datetime.timedelta(days=3),
+                end=previous_deadline,
+            )
+            newly_reserved, _ = fixture.pool.on_hold_to(
+                fixture.db.patron(),
+                position=1,
+                start=utc_now() - datetime.timedelta(days=2),
+                end=None,
+            )
+            queued, _ = fixture.pool.on_hold_to(
+                fixture.db.patron(),
+                position=2,
+                start=utc_now() - datetime.timedelta(days=1),
+                end=queued_deadline,
+            )
+            fixture.pool.licenses_reserved = 2
+            fixture.api.recalculate_holds_in_license_pool(fixture.pool)
+            new_deadline = (utc_now() + datetime.timedelta(days=pickup_days)).replace(
+                hour=23, minute=59, second=59, microsecond=999999
+            )
+
+        assert previously_reserved.position == 0
+        assert previously_reserved.end == previous_deadline
+        assert newly_reserved.position == 0
+        assert newly_reserved.end == new_deadline
+        assert queued.position == 1
+        assert queued.end == queued_deadline
 
 
 class TestODLImporter:
