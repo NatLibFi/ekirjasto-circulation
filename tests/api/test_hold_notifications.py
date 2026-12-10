@@ -87,9 +87,9 @@ class TestVerifiedHoldNotifications:
         notifications.send_holds_notifications.assert_not_called()
         assert fixture.license.checkouts_available == 0
         assert fixture.pool.licenses_reserved == 0
-        # A hold without a verified copy is waiting again, with no pickup deadline.
+        # A hold without a verified copy is waiting again with a queue expiration.
         assert hold.position == 1
-        assert hold.end is None
+        assert hold.end > utc_now()
         assert hold.patron_last_notified is None
 
     def test_only_patron_with_available_copy_is_notified(
@@ -113,7 +113,7 @@ class TestVerifiedHoldNotifications:
         # Only the oldest hold is covered by the single verified copy.
         assert first.position == 0
         assert second.position == 1
-        assert second.end is None
+        assert second.end > utc_now()
         assert second.patron_last_notified is None
 
     @pytest.mark.parametrize(
@@ -158,7 +158,7 @@ class TestVerifiedHoldNotifications:
             assert fixture.pool.licenses_reserved == 0
             # A failed check is treated as no capacity until a later refresh succeeds.
             assert hold.position == 1
-            assert hold.end is None
+            assert hold.end > utc_now()
             assert hold.patron_last_notified is None
 
             # A successful source refresh makes the same hold ready again;
@@ -216,7 +216,7 @@ class TestVerifiedHoldNotifications:
         assert fixture.pool.licenses_available == 0
         # No verified capacity remains for the previously ready hold.
         assert hold.position == 1
-        assert hold.end is None
+        assert hold.end > utc_now()
         assert hold.patron_last_notified is None
 
     @pytest.mark.parametrize("failed_index", [0, 2, 4])
@@ -262,7 +262,7 @@ class TestVerifiedHoldNotifications:
         ]
         # Two copies are verified; the third, newest hold stays in the queue.
         assert third.position == 1
-        assert third.end is None
+        assert third.end > utc_now()
         assert third.patron_last_notified is None
         assert fixture.pool.licenses_reserved == 2
         assert fixture.pool.licenses_available == 0
@@ -302,7 +302,7 @@ class TestVerifiedHoldNotifications:
         # cannot receive a notification in this sweep.
         assert first.position == 0
         assert second.position == 1
-        assert second.end is None
+        assert second.end > utc_now()
         assert second.patron_last_notified is None
 
     def test_all_license_checks_failing_requeues_hold(
@@ -330,7 +330,7 @@ class TestVerifiedHoldNotifications:
         assert fixture.pool.licenses_reserved == 0
         assert fixture.pool.licenses_available == 0
         assert hold.position == 1
-        assert hold.end is None
+        assert hold.end > utc_now()
         assert hold.patron_last_notified is None
 
     def test_checks_all_licenses_even_when_capacity_is_sufficient(

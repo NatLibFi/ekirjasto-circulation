@@ -140,7 +140,7 @@ class TestODLLicenseRefreshScript:
         assert fixture.pool.licenses_reserved == 0
         assert fixture.pool.status == LicensePoolStatus.active
         assert hold.position == 1
-        assert hold.end is None
+        assert hold.end > utc_now()
         assert fixture.pool.last_checked == previously_checked
         assert first.refreshed is not None
         assert first.unsuccessful_refresh is None
