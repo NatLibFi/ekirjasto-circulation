@@ -757,13 +757,13 @@ class CirculationData:
         self._data_source = data_source
 
         if isinstance(self._data_source, DataSource):
-            self.data_source_obj = self._data_source
+            self.data_source_obj: DataSource | None = self._data_source
             self.data_source_name = self.data_source_obj.name
         else:
             self.data_source_obj = None
             self.data_source_name = data_source
         if isinstance(primary_identifier, Identifier):
-            self.primary_identifier_obj = primary_identifier
+            self.primary_identifier_obj: Identifier | None = primary_identifier
             self._primary_identifier = IdentifierData(
                 primary_identifier.type, primary_identifier.identifier
             )
