@@ -819,6 +819,7 @@ class OPDS2Importer(BaseOPDSImporter[OPDS2ImporterSettings]):
 
         circulation_data = CirculationData(
             default_rights_uri=rights_uri,
+            import_started_at=self.import_started_at,
             data_source=data_source_name,
             primary_identifier=identifier_data,
             links=links,

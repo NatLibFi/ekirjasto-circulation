@@ -1440,6 +1440,75 @@ class TestODLAPI:
 
 
 class TestODLImporter:
+    def test_import_context_is_cleared_after_failure(
+        self, odl_importer: ODLImporter, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def fail_extract(*args: Any, **kwargs: Any) -> Any:
+            raise RuntimeError("import failed")
+
+        monkeypatch.setattr(odl_importer, "extract_feed_data", fail_extract)
+        with pytest.raises(RuntimeError, match="import failed"):
+            odl_importer.import_from_feed("<feed />")
+
+        assert odl_importer.import_started_at is None
+
+    @pytest.mark.parametrize("status_document_valid", [True, False])
+    def test_missing_license_is_refreshed_from_status_url(
+        self,
+        odl_import_templated: OdlImportTemplatedFixture,
+        status_document_valid: bool,
+    ) -> None:
+        license_info = LicenseInfoHelper(
+            license=LicenseHelper(concurrency=1), available=1
+        )
+        _, pools, _, failures = odl_import_templated([license_info])
+        assert failures == {}
+        [pool] = pools
+        [license_] = pool.licenses
+        assert license_.status_url
+
+        missing_license_identifier = license_info.license.identifier
+        replacement_license = LicenseInfoHelper(
+            license=LicenseHelper(concurrency=2), available=2
+        )
+        has_replacement = not isinstance(odl_import_templated.importer, ODLImporter)
+        if status_document_valid:
+            status_document = license_info.dict
+            fallback_status_document = json.dumps(status_document)
+        else:
+            fallback_status_document = "{}"
+
+        # A valid status response for the replacement license is fetched before
+        # the fallback status URL for the omitted license.
+        feed = odl_import_templated.get_templated_feed(
+            odl_import_templated.files_fixture,
+            odl_import_templated.feed_template,
+            [replacement_license.license] if has_replacement else [],
+        )
+        if has_replacement:
+            odl_import_templated.mock_get.add(replacement_license)
+        odl_import_templated.mock_get.add(fallback_status_document)
+        assert license_.last_checked
+        with freeze_time(license_.last_checked + datetime.timedelta(hours=5)):
+            _, pools, _, failures = odl_import_templated.importer.import_from_feed(feed)
+        assert failures == {}
+        [pool] = pools
+        license_ = next(
+            license_
+            for license_ in pool.licenses
+            if license_.identifier == missing_license_identifier
+        )
+
+        if status_document_valid:
+            assert license_.is_missing is False
+            assert license_.status == LicenseStatus.available
+            assert pool.licenses_available == (3 if has_replacement else 1)
+
+        else:
+            assert license_.is_missing is True
+            assert license_.status == LicenseStatus.unavailable
+            assert pool.licenses_available == (2 if has_replacement else 0)
+
     @freeze_time("2019-01-01T00:00:00+00:00")
     def test_import(
         self,

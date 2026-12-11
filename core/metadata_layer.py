@@ -745,6 +745,7 @@ class CirculationData:
         licenses=None,
         last_checked=None,
         should_track_playtime=False,
+        import_started_at: datetime.datetime | None = None,
     ):
         """Constructor.
 
@@ -777,6 +778,7 @@ class CirculationData:
         # If no 'last checked' data was provided, assume the data was
         # just gathered.
         self.last_checked = last_checked or utc_now()
+        self.import_started_at = import_started_at or self.last_checked
 
         # format contains pdf/epub, drm, link
         self.formats = formats or []
@@ -1081,16 +1083,14 @@ class CirculationData:
                 new_licenses = [
                     license.add_to_pool(_db, pool) for license in self.licenses
                 ]
-                # Exaggerate import duration a bit
-                import_duration = utc_now() - datetime.timedelta(hours=4)
                 for old_license in old_licenses:
                     if old_license not in new_licenses:
                         # A work can appear several times in the feed with a different license each time. If a license
-                        # is seen at any time, it's details are kept as they were at that time.
+                        # is seen at any time, its details are kept as they were during this import.
                         if (
                             old_license.is_missing == False
                             and old_license.last_checked
-                            and old_license.last_checked >= import_duration
+                            and old_license.last_checked >= self.import_started_at
                         ):
                             self.log.info(
                                 f"License {old_license.identifier} isn't missing but appeared previously in the feed."

@@ -39,6 +39,7 @@ from api.opds.odl import odl
 from api.opds.odl.license_info import LicenseInfo
 from api.opds.odl.odl import Opds2OrOpds2WithOdlPublication
 from api.opds.types.link import BaseLink
+from core.coverage import CoverageFailure
 from core.integration.settings import (
     ConfigurationFormItem,
     ConfigurationFormItemType,
@@ -49,7 +50,7 @@ from core.lcp.credential import (
     LCPHashedPassphrase,
     LCPUnhashedPassphrase,
 )
-from core.metadata_layer import FormatData, LicenseData
+from core.metadata_layer import CirculationData, FormatData, LicenseData, Metadata
 from core.model import (
     Collection,
     DataSource,
@@ -1032,6 +1033,81 @@ class BaseODLImporter(BaseOPDSImporter[SettingsType], ABC):
             content_types=list(document.formats),
         )
 
+    def recover_missing_licenses(self, metadata: Metadata) -> None:
+        """Refresh omitted licenses through their stored ODL status URLs."""
+        primary_identifier = metadata.primary_identifier
+        if not primary_identifier or not self.collection:
+            return
+
+        identifier, _ = primary_identifier.load(self._db)
+        if identifier is None:
+            return
+
+        pool = get_one(
+            self._db,
+            LicensePool,
+            identifier=identifier,
+            collection=self.collection,
+            on_multiple="interchangeable",
+        )
+        if pool is None:
+            return
+
+        circulation = metadata.circulation
+        if circulation is None:
+            circulation = CirculationData(
+                data_source=self.data_source_name,
+                primary_identifier=primary_identifier,
+                licenses=[],
+                formats=[],
+                import_started_at=self.import_started_at,
+            )
+            metadata.circulation = circulation
+
+        known_identifiers = {
+            license_data.identifier for license_data in circulation.licenses or []
+        }
+        recovered: list[LicenseData] = []
+        import_started_at = self.import_started_at or utc_now()
+        for license_ in pool.licenses:
+            if license_.identifier in known_identifiers:
+                continue
+            if (
+                license_.is_missing is False
+                and license_.last_checked is not None
+                and license_.last_checked >= import_started_at
+            ):
+                # Another occurrence of this work may have included the
+                # license elsewhere in the feed.
+                continue
+
+            if not license_.status_url:
+                self._mark_missing_license_unavailable(license_)
+                continue
+
+            license_data = self.fetch_and_parse_license_data(
+                license_.status_url,
+                license_.checkout_url,
+                license_.identifier,
+                license_.expires,
+                license_.terms_concurrency,
+                self.http_get,
+            )
+            if license_data is None:
+                self._mark_missing_license_unavailable(license_)
+                continue
+
+            recovered.append(license_data)
+
+        if recovered:
+            circulation.licenses = list(circulation.licenses or []) + recovered
+
+    @staticmethod
+    def _mark_missing_license_unavailable(license_: License) -> None:
+        license_.is_missing = True
+        license_.last_checked = utc_now()
+        license_.status = LicenseStatus.unavailable
+
     @classmethod
     def fetch_and_parse_license_data(
         cls,
@@ -1117,6 +1193,14 @@ class ODLImporter(OPDSImporter, BaseODLImporter[ODLSettings]):
     @classmethod
     def settings_class(cls) -> type[ODLSettings]:
         return ODLSettings
+
+    def extract_feed_data(
+        self, feed: str | bytes, feed_url: str | None = None
+    ) -> tuple[dict[str, Metadata], dict[str, list[CoverageFailure]]]:
+        metadata, failures = super().extract_feed_data(feed, feed_url)
+        for item in metadata.values():
+            self.recover_missing_licenses(item)
+        return metadata, failures
 
     @classmethod
     def _detail_for_elementtree_entry(

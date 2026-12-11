@@ -380,6 +380,7 @@ class TestCirculationData:
         edition, pool = db.edition(with_license_pool=True)
 
         hour_ago = utc_now() - datetime.timedelta(hours=1)
+        import_started_at = utc_now()
 
         # Our licensepool in the database has four licenses:
         # Valid license A
@@ -429,6 +430,7 @@ class TestCirculationData:
 
         # First time we see this work (and pool) during import: Only license A and D appear.
         circulation_data = CirculationData(
+            import_started_at=import_started_at,
             licenses=[
                 LicenseData(
                     identifier="A",
@@ -482,24 +484,26 @@ class TestCirculationData:
             and expired_license.last_checked >= hour_ago
         )
 
-        # Second time we see this work (and pool) during the same import: Only license B is in the feed
-        circulation_data = CirculationData(
-            licenses=[
-                LicenseData(
-                    identifier="B",
-                    status=LicenseStatus.available,
-                    checkouts_available=2,
-                    checkout_url="whatever",
-                    status_url="whatever",
-                )
-            ],
-            data_source=edition.data_source,
-            primary_identifier=edition.primary_identifier,
-        )
+        # A later page in the same import arrives more than four hours later.
+        with freeze_time("2025-03-13T12:00:00+00:00"):
+            circulation_data = CirculationData(
+                import_started_at=import_started_at,
+                licenses=[
+                    LicenseData(
+                        identifier="B",
+                        status=LicenseStatus.available,
+                        checkouts_available=2,
+                        checkout_url="whatever",
+                        status_url="whatever",
+                    )
+                ],
+                data_source=edition.data_source,
+                primary_identifier=edition.primary_identifier,
+            )
 
-        with caplog.at_level("WARNING"):
-            circulation_data.apply(db.session, pool.collection)
-            db.session.commit()
+            with caplog.at_level("WARNING"):
+                circulation_data.apply(db.session, pool.collection)
+                db.session.commit()
 
         # License A should remain available
         assert license_a.status == LicenseStatus.available
@@ -529,9 +533,12 @@ class TestCirculationData:
             and expired_license.last_checked >= hour_ago
         )
 
-        # Next day during import we see the title with only license A and the expired license D - again.
-        with freeze_time("2025-03-14T07:00:00+00:00"):
+        # A new import only five minutes later treats licenses not seen in
+        # this run as missing, despite their recent last_checked values.
+        with freeze_time("2025-03-13T12:05:00+00:00"):
+            next_import_start = utc_now()
             circulation_data = CirculationData(
+                import_started_at=next_import_start,
                 licenses=[
                     LicenseData(
                         identifier="A",
@@ -554,21 +561,19 @@ class TestCirculationData:
             circulation_data.apply(db.session, pool.collection)
             db.session.commit()
 
-            next_day = hour_ago + datetime.timedelta(days=1)
-
             # License A is available
             assert license_a.status == LicenseStatus.available
             assert license_a.is_missing is False
             assert (
                 license_a.last_checked is not None
-                and license_a.last_checked >= next_day
+                and license_a.last_checked >= next_import_start
             )
             # License B and missing_license are missing again
             assert license_b.status == LicenseStatus.unavailable
             assert license_b.is_missing is True
             assert (
                 license_b.last_checked is not None
-                and license_b.last_checked >= next_day
+                and license_b.last_checked >= next_import_start
             )
             assert (
                 f"License {license_b.identifier} is missing from feed so set to be unavailable!"
@@ -577,7 +582,7 @@ class TestCirculationData:
             assert missing_license.status == LicenseStatus.unavailable
             assert (
                 missing_license.last_checked is not None
-                and missing_license.last_checked >= next_day
+                and missing_license.last_checked >= next_import_start
             )
             assert missing_license.is_missing is True
             assert (
@@ -589,7 +594,7 @@ class TestCirculationData:
             assert expired_license.is_missing is False
             assert (
                 expired_license.last_checked is not None
-                and expired_license.last_checked >= next_day
+                and expired_license.last_checked >= next_import_start
             )
 
     def test_apply_with_licenses_overrides_availability(
