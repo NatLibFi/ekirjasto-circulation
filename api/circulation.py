@@ -1362,6 +1362,13 @@ class CirculationAPI:
                 # manager.
                 self._collect_checkout_history(patron, licensepool)
                 self._collect_checkout_event(patron, licensepool)
+                if existing_hold:
+                    self._collect_event(
+                        patron,
+                        licensepool,
+                        CirculationEvent.CM_HOLD_PICKUP,
+                        include_neighborhood=True,
+                    )
             return loan, None, new_loan_record  # type: ignore
 
         # At this point we know that we neither successfully

@@ -173,6 +173,13 @@ class License(Base, LicenseFunctions):
     # License info document terms.concurrency field
     terms_concurrency = Column(Integer)
 
+    # License info document active loans amount
+    source_loans = Column(Integer)
+
+    # For tracking license info document syncs
+    refreshed = Column(DateTime(timezone=True))
+    unsuccessful_refresh = Column(DateTime(timezone=True))
+
     license_type = Column(AlchemyEnum(LicenseType), nullable=True)
 
     # Values from the OPDS/ODL publication license metadata.
@@ -785,6 +792,7 @@ class LicensePool(Base):
             for l in self.licenses
             if l.currently_available_loans is not None
         )
+
         ignored_holds_ids = {h.id for h in (ignored_holds or set())}
         active_holds_ids = {h.id for h in self.holds_by_start_date()}
         patrons_in_hold_queue = len(active_holds_ids - ignored_holds_ids)
@@ -808,6 +816,25 @@ class LicensePool(Base):
             patrons_in_hold_queue,
             as_of=as_of,
         )
+
+    def update_status_from_licenses(self) -> None:
+        """Set this pool's status based on the statuses of its licenses."""
+        licenses = list(self.licenses or [])
+        if not licenses:
+            self.status = LicensePoolStatus.no_licenses
+            logging.warning("LicensePool %s has no licenses.", self)
+        elif all(license_.status == LicenseStatus.unavailable for license_ in licenses):
+            self.status = LicensePoolStatus.exhausted
+            self.exhausted_date = max(
+                (
+                    license_.availability_since
+                    for license_ in licenses
+                    if license_.availability_since is not None
+                ),
+                default=None,
+            )
+        else:
+            self.status = LicensePoolStatus.active
 
     def holds_by_start_date(self):
         _db = Session.object_session(self)

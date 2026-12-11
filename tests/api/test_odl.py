@@ -4,7 +4,7 @@ import datetime
 import json
 import urllib.parse
 import uuid
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import MagicMock
 from urllib.parse import parse_qs, urlparse
 
@@ -29,14 +29,13 @@ from api.circulation_exceptions import (
     CannotReturn,
     CurrentlyAvailable,
     NoAvailableCopies,
-    NoAvailableCopiesWhenReserved,
     NoLicenses,
     NotCheckedOut,
     NotOnHold,
 )
 from api.integration.demarque_webreader import DEMARQUE_WEBREADER_REL
 from api.lcp.status import LoanStatus
-from api.odl import ODLAPI, BaseODLImporter, ODLImporter
+from api.odl import ODLAPI, BaseODLImporter, LicenseRefreshResult, ODLImporter
 from api.odl_api.auth import OpdsWithOdlException
 from core.metadata_layer import LicenseData
 from core.model.collection import Collection
@@ -59,6 +58,7 @@ from tests.fixtures.api_odl import (
     LicenseInfoHelper,
     MockGet,
     OdlImportTemplatedFixture,
+    mirror_local_license_state,
 )
 from tests.fixtures.database import DatabaseTransactionFixture
 from tests.fixtures.odl import ODLTestFixture, OPDS2WithODLApiFixture
@@ -68,6 +68,248 @@ if TYPE_CHECKING:
 
 
 class TestODLAPI:
+    @pytest.fixture(autouse=True)
+    def license_source_mirrors_local_state(
+        self, request: pytest.FixtureRequest
+    ) -> None:
+        """Keep the source in sync with local licenses unless a test overrides it."""
+        if "opds2_with_odl_api_fixture" not in request.fixturenames:
+            return
+        fixture = request.getfixturevalue("opds2_with_odl_api_fixture")
+        mirror_local_license_state(fixture.api)
+
+    def test_notification_refresh_skips_permanently_unavailable_licenses(
+        self, opds2_with_odl_api_fixture: OPDS2WithODLApiFixture
+    ) -> None:
+        fixture = opds2_with_odl_api_fixture
+        hold, _ = fixture.pool.on_hold_to(
+            fixture.patron,
+            start=utc_now(),
+            end=utc_now() + datetime.timedelta(days=1),
+            position=0,
+        )
+        active = fixture.setup_license(concurrency=1, available=1)
+        unavailable = fixture.db.license(
+            fixture.pool,
+            status=LicenseStatus.unavailable,
+            checkouts_available=0,
+            terms_concurrency=1,
+        )
+        unavailable.status_url = "https://source/unavailable"
+        fixture.api._fetch_license_data = MagicMock(
+            return_value=LicenseData(
+                identifier=cast(str, active.identifier),
+                checkout_url=active.checkout_url,
+                status_url=cast(str, active.status_url),
+                status=LicenseStatus.available,
+                checkouts_available=1,
+                terms_concurrency=1,
+            )
+        )
+
+        eligible = fixture.api.refresh_hold_availability(fixture.pool)
+
+        # Permanently unavailable licenses are skipped; the active license alone
+        # verifies enough capacity for the ready hold.
+        assert eligible == {hold.id}
+        fixture.api._fetch_license_data.assert_called_once_with(active)
+
+    @freeze_time()
+    def test_notification_refresh_requeues_unavailable_ready_holds(
+        self,
+        db: DatabaseTransactionFixture,
+        opds2_with_odl_api_fixture: OPDS2WithODLApiFixture,
+    ) -> None:
+        fixture = opds2_with_odl_api_fixture
+        now = utc_now()
+        first, _ = fixture.pool.on_hold_to(
+            fixture.patron,
+            start=now - datetime.timedelta(days=2),
+            end=now + datetime.timedelta(days=1),
+            position=0,
+        )
+        second, _ = fixture.pool.on_hold_to(
+            db.patron(),
+            start=now - datetime.timedelta(days=1),
+            end=now + datetime.timedelta(days=1),
+            position=0,
+        )
+        third, _ = fixture.pool.on_hold_to(db.patron(), start=now, position=1)
+        license_ = fixture.setup_license(concurrency=2, available=2)
+        fixture.api._fetch_license_data = MagicMock(
+            return_value=LicenseData(
+                identifier=cast(str, license_.identifier),
+                checkout_url=license_.checkout_url,
+                status_url=cast(str, license_.status_url),
+                status=LicenseStatus.available,
+                checkouts_available=0,
+                terms_concurrency=2,
+            )
+        )
+
+        eligible = fixture.api.refresh_hold_availability(fixture.pool)
+
+        # The source reports zero copies, so both existing pickup holds return
+        # to their start-date positions in the waiting queue.
+        assert eligible == set()
+        assert fixture.pool.licenses_available == 0
+        assert fixture.pool.licenses_reserved == 0
+        assert fixture.pool.patrons_in_hold_queue == 3
+        assert [first.position, second.position, third.position] == [1, 2, 3]
+        assert first.end == now + datetime.timedelta(days=365)
+        assert second.end == now + datetime.timedelta(days=365)
+        assert third.end == now + datetime.timedelta(days=365)
+        fixture.api._fetch_license_data.assert_called_once_with(license_)
+
+    @freeze_time()
+    def test_notification_partial_refresh_requeues_unverified_holds(
+        self,
+        db: DatabaseTransactionFixture,
+        opds2_with_odl_api_fixture: OPDS2WithODLApiFixture,
+    ) -> None:
+        fixture = opds2_with_odl_api_fixture
+        now = utc_now()
+        first, _ = fixture.pool.on_hold_to(
+            fixture.patron, start=now, end=now + datetime.timedelta(days=1), position=0
+        )
+        second, _ = fixture.pool.on_hold_to(
+            db.patron(), start=now, end=now + datetime.timedelta(days=1), position=0
+        )
+        first_license = fixture.setup_license(concurrency=1, available=1)
+        second_license = db.license(
+            fixture.pool, checkouts_available=1, terms_concurrency=1
+        )
+        second_license.status_url = "https://source/second"
+        fixture.pool.update_availability_from_licenses()
+        fixture.api._fetch_license_data = MagicMock(
+            side_effect=[
+                # The first license is verified as 0 checkouts, so it adds no
+                # capacity for either ready hold.
+                LicenseData(
+                    identifier=cast(str, first_license.identifier),
+                    checkout_url=first_license.checkout_url,
+                    status_url=cast(str, first_license.status_url),
+                    status=LicenseStatus.available,
+                    checkouts_available=0,
+                    terms_concurrency=1,
+                ),
+                # The second license cannot be verified and is treated as
+                # unavailable too. With no verified capacity, both holds return
+                # to the waiting queue.
+                RuntimeError("source unavailable"),
+            ]
+        )
+
+        eligible = fixture.api.refresh_hold_availability(fixture.pool)
+
+        assert eligible == set()
+        assert fixture.pool.licenses_reserved == 0
+        assert [first.position, second.position] == [1, 2]
+        assert first.end == now + datetime.timedelta(days=365)
+        assert second.end == now + datetime.timedelta(days=365)
+        assert first_license.checkouts_available == 0
+        assert second_license.checkouts_available == 0
+        assert second_license.status == LicenseStatus.available
+
+    def test_refresh_license_data_reports_partial_fetch_without_applying_it(
+        self, opds2_with_odl_api_fixture: OPDS2WithODLApiFixture
+    ) -> None:
+        fixture = opds2_with_odl_api_fixture
+        first = fixture.setup_license(concurrency=1, available=1)
+        second = fixture.db.license(
+            fixture.pool, checkouts_available=1, terms_concurrency=1
+        )
+        second.status_url = "https://source/second"
+        first_data = LicenseData(
+            identifier=cast(str, first.identifier),
+            checkout_url=first.checkout_url,
+            status_url=cast(str, first.status_url),
+            status=LicenseStatus.available,
+            checkouts_available=0,
+            terms_concurrency=1,
+        )
+        fixture.api._fetch_license_data = MagicMock(
+            side_effect=[first_data, RuntimeError("source unavailable")]
+        )
+        first.unsuccessful_refresh = utc_now() - datetime.timedelta(hours=1)
+
+        result = fixture.api.refresh_license_data(fixture.pool)
+
+        # Fetching is separate from applying: a successful response is retained
+        # in the result, while the local license stays unchanged for now.
+        assert result.fetched == (first_data,)
+        assert result.failed == (second,)
+        assert result.complete is False
+        assert result.verified_capacity == 0
+        assert first.checkouts_available == 1
+        assert first.refreshed is not None
+        assert first.unsuccessful_refresh is None
+
+    def test_refresh_license_data_updates_success_and_continues_after_failure(
+        self, opds2_with_odl_api_fixture: OPDS2WithODLApiFixture
+    ) -> None:
+        fixture = opds2_with_odl_api_fixture
+        first = fixture.license
+        first.status_url = "https://source/first"
+        second = fixture.db.license(
+            fixture.pool, checkouts_available=1, terms_concurrency=1
+        )
+        second.status_url = "https://source/second"
+        first_data = LicenseData(
+            identifier=cast(str, first.identifier),
+            checkout_url=first.checkout_url,
+            status_url=first.status_url,
+            status=LicenseStatus.available,
+            checkouts_available=1,
+            terms_concurrency=1,
+        )
+        fixture.api._fetch_license_data = MagicMock(
+            side_effect=[first_data, RuntimeError("source unavailable")]
+        )
+        previously_failed = utc_now() - datetime.timedelta(hours=1)
+        first.unsuccessful_refresh = previously_failed
+        previously_checked = utc_now() - datetime.timedelta(days=1)
+        fixture.pool.last_checked = previously_checked
+
+        fixture.api.update_licensepool_and_hold_queue(fixture.pool, refresh_source=True)
+
+        # Apply the successful license result and zero the one whose refresh failed.
+        assert first.checkouts_available == 1
+        assert second.checkouts_available == 0
+        assert second.status == LicenseStatus.available
+        assert first.last_checked is not None
+        assert first.refreshed is not None
+        assert fixture.pool.last_checked == previously_checked
+        assert fixture.pool.licenses_reserved == 0
+
+    def test_missing_status_url_requeues_hold_without_marking_pool_checked(
+        self, opds2_with_odl_api_fixture: OPDS2WithODLApiFixture
+    ) -> None:
+        fixture = opds2_with_odl_api_fixture
+        hold, _ = fixture.pool.on_hold_to(
+            fixture.patron,
+            start=utc_now(),
+            end=utc_now() + datetime.timedelta(days=1),
+            position=0,
+        )
+        previously_checked = utc_now() - datetime.timedelta(days=1)
+        fixture.pool.update_availability_from_licenses(as_of=previously_checked)
+        assert fixture.pool.licenses_reserved == 1
+        fixture.license.checkouts_available = 0
+        fixture.license.status_url = None
+
+        fixture.api.update_licensepool_and_hold_queue(fixture.pool, refresh_source=True)
+
+        # Without a status URL, the stale ready reservation is removed, but the
+        # failed refresh does not advance the pool's last-checked timestamp.
+        assert fixture.pool.last_checked == previously_checked
+        assert fixture.pool.licenses_reserved == 0
+        assert hold.position == 1
+        assert hold.end is not None
+        assert utc_now() + datetime.timedelta(days=364) < hold.end
+        assert hold.end < utc_now() + datetime.timedelta(days=366)
+        assert fixture.license.status == LicenseStatus.available
+
     @pytest.mark.parametrize(
         "status_code",
         [pytest.param(200, id="existing loan"), pytest.param(200, id="new loan")],
@@ -180,6 +422,8 @@ class TestODLAPI:
         )
         loan.external_identifier = "http://loan/" + db.fresh_str()
         loan.end = utc_now() + datetime.timedelta(days=3)
+        refresh = MagicMock(return_value=LicenseRefreshResult((), ()))
+        opds2_with_odl_api_fixture.api.refresh_license_data = refresh
 
         # The patron returns the book successfully.
         with opds2_with_odl_api_fixture.mock_http.patch():
@@ -193,6 +437,8 @@ class TestODLAPI:
 
         # The license on the pool has also been updated
         assert 7 == opds2_with_odl_api_fixture.license.checkouts_available
+        # A successful return is followed by a source refresh before the queue updates.
+        refresh.assert_called_once_with(opds2_with_odl_api_fixture.pool)
 
     def test_checkin_success_with_holds_queue(
         self,
@@ -214,12 +460,16 @@ class TestODLAPI:
             patron_with_hold, start=utc_now(), end=None, position=1
         )
 
+        refresh = MagicMock(return_value=LicenseRefreshResult((), ()))
+        opds2_with_odl_api_fixture.api.refresh_license_data = refresh
+
         # The first patron returns the book successfully.
         with opds2_with_odl_api_fixture.mock_http.patch():
             opds2_with_odl_api_fixture.checkin()
         assert 2 == len(opds2_with_odl_api_fixture.mock_http.requests)
         assert "http://loan" in opds2_with_odl_api_fixture.mock_http.requests[0]
         assert "http://return" == opds2_with_odl_api_fixture.mock_http.requests[1]
+        refresh.assert_called_once_with(opds2_with_odl_api_fixture.pool)
 
         # Now the license is reserved for the next patron.
         assert 0 == opds2_with_odl_api_fixture.pool.licenses_available
@@ -492,6 +742,32 @@ class TestODLAPI:
             0 == opds2_with_odl_api_fixture.pool.patrons_in_hold_queue
         )  # CirculationAPI removes the hold.
 
+    def test_releasing_hold_does_not_block_the_next_patron(
+        self, opds2_with_odl_api_fixture: OPDS2WithODLApiFixture
+    ) -> None:
+        """Promotes the next hold while the released hold is being removed."""
+        fixture = opds2_with_odl_api_fixture
+        first, _ = fixture.pool.on_hold_to(
+            fixture.db.patron(),
+            start=utc_now() - datetime.timedelta(days=1),
+            end=utc_now() + datetime.timedelta(days=1),
+            position=0,
+        )
+        second, _ = fixture.pool.on_hold_to(
+            fixture.db.patron(), start=utc_now(), end=None, position=1
+        )
+        fixture.setup_license(concurrency=1, available=1, left=5)
+
+        # CirculationAPI deletes the released hold after this queue update.
+        fixture.api.update_licensepool_and_hold_queue(
+            fixture.pool, ignored_holds={first}
+        )
+
+        assert second.position == 0
+        assert second.end is not None
+        assert second.end > utc_now()
+        assert fixture.pool.licenses_reserved == 1
+
     def test_checkout_expired_hold(
         self,
         db: DatabaseTransactionFixture,
@@ -738,24 +1014,74 @@ class TestODLAPI:
             position=1,
         )
 
-        # The patron tries to checkout but the distributor says there are no available copies after all.
-        opds2_with_odl_api_fixture.mock_http.queue_response(
-            400,
-            "application/api-problem+json",
-            content=opds2_with_odl_api_fixture.files.sample_text("unavailable.json"),
+        # The source check fails, so the patron cannot check out the ready hold.
+        opds2_with_odl_api_fixture.api._fetch_license_data = MagicMock(
+            return_value=None
         )
-        with opds2_with_odl_api_fixture.mock_http.patch():
-            with pytest.raises(NoAvailableCopiesWhenReserved):
-                opds2_with_odl_api_fixture.api_checkout()
+        with pytest.raises(NoAvailableCopies):
+            opds2_with_odl_api_fixture.api_checkout()
         assert db.session.query(Hold).count() == 2
 
-        # The availability has been updated.
+        # Requeued ready holds receive a year; waiting holds keep their deadline.
         assert opds2_with_odl_api_fixture.pool.licenses_available == 0
         assert opds2_with_odl_api_fixture.pool.licenses_reserved == 0
         assert opds2_with_odl_api_fixture.pool.patrons_in_hold_queue == 2
-        assert hold.position == 0
-        assert hold.end == now + datetime.timedelta(days=1)
-        assert hold2.position == 1
+        assert hold.position == 1
+        assert hold.end is not None
+        assert utc_now() + datetime.timedelta(days=364) < hold.end
+        assert hold.end < utc_now() + datetime.timedelta(days=366)
+        assert hold2.position == 2
+        assert hold2.end == now + datetime.timedelta(days=365)
+
+    @freeze_time()
+    def test_checkout_requeues_two_ready_holds_when_source_has_no_copies(
+        self,
+        db: DatabaseTransactionFixture,
+        opds2_with_odl_api_fixture: OPDS2WithODLApiFixture,
+    ) -> None:
+        fixture = opds2_with_odl_api_fixture
+        now = utc_now()
+        first, _ = fixture.pool.on_hold_to(
+            fixture.patron,
+            start=now - datetime.timedelta(days=2),
+            end=now + datetime.timedelta(days=1),
+            position=0,
+        )
+        second, _ = fixture.pool.on_hold_to(
+            db.patron(),
+            start=now - datetime.timedelta(days=1),
+            end=now + datetime.timedelta(days=1),
+            position=0,
+        )
+        third, _ = fixture.pool.on_hold_to(db.patron(), start=now, position=1)
+        license_ = fixture.setup_license(concurrency=2, available=2)
+        assert fixture.pool.licenses_reserved == 2
+        assert [first.position, second.position, third.position] == [0, 0, 1]
+
+        fixture.api._fetch_license_data = MagicMock(
+            return_value=LicenseData(
+                identifier=cast(str, license_.identifier),
+                checkout_url=license_.checkout_url,
+                status_url=cast(str, license_.status_url),
+                status=LicenseStatus.available,
+                checkouts_available=0,
+                terms_concurrency=2,
+            )
+        )
+
+        with pytest.raises(NoAvailableCopies):
+            fixture.api_checkout()
+
+        fixture.api._fetch_license_data.assert_called_once_with(license_)
+        assert db.session.query(Hold).count() == 3
+        # All ready holds return to the queue when the distributor confirms zero copies.
+        assert fixture.pool.licenses_available == 0
+        assert fixture.pool.licenses_reserved == 0
+        assert fixture.pool.patrons_in_hold_queue == 3
+        assert [first.position, second.position, third.position] == [1, 2, 3]
+        assert first.end == now + datetime.timedelta(days=365)
+        assert second.end == now + datetime.timedelta(days=365)
+        assert third.end == now + datetime.timedelta(days=365)
 
     @pytest.mark.parametrize(
         "response_type",
@@ -1429,6 +1755,8 @@ class TestODLAPI:
             end=utc_now() - datetime.timedelta(days=3),
         )
         assert 1 == db.session.query(Loan).count()
+        refresh = MagicMock(return_value=LicenseRefreshResult((), ()))
+        opds2_with_odl_api_fixture.api.refresh_license_data = refresh
 
         opds2_with_odl_api_fixture.api.delete_expired_loan(loan)
 
@@ -1437,6 +1765,99 @@ class TestODLAPI:
         # The pool's and license's availability has increased
         assert 1 == opds2_with_odl_api_fixture.pool.licenses_available
         assert 1 == opds2_with_odl_api_fixture.license.checkouts_available
+        refresh.assert_called_once_with(opds2_with_odl_api_fixture.pool)
+
+    def test_restarts_pickup_period_when_reserved_copy_becomes_available_again(
+        self, opds2_with_odl_api_fixture: OPDS2WithODLApiFixture
+    ) -> None:
+        """Restarts a pickup period when a reserved copy becomes available again."""
+        fixture = opds2_with_odl_api_fixture
+        pickup_days = 5
+        fixture.collection.default_reservation_period = pickup_days
+
+        with freeze_time("2030-01-01 12:00:00") as clock:
+            first, _ = fixture.pool.on_hold_to(
+                fixture.db.patron(), position=1, end=None
+            )
+            second, _ = fixture.pool.on_hold_to(
+                fixture.db.patron(), position=2, start=utc_now(), end=None
+            )
+            fixture.api.update_licensepool_and_hold_queue(fixture.pool)
+            first_deadline = (utc_now() + datetime.timedelta(days=pickup_days)).replace(
+                hour=23, minute=59, second=59, microsecond=999999
+            )
+            assert first.position == 0
+            assert first.end == first_deadline
+            assert second.position == 1
+
+            # With no available copy, the first hold returns to the queue.
+            fixture.license.checkouts_available = 0
+            clock.move_to(first_deadline - datetime.timedelta(seconds=1))
+            fixture.api.update_licensepool_and_hold_queue(fixture.pool)
+            assert first.position == 1
+            assert first.end == utc_now() + datetime.timedelta(days=365)
+            assert second.position == 2
+
+            # When a copy returns, the first hold gets a fresh pickup period.
+            fixture.license.checkouts_available = 1
+            fixture.api.update_licensepool_and_hold_queue(fixture.pool)
+            restored_deadline = (
+                utc_now() + datetime.timedelta(days=pickup_days)
+            ).replace(hour=23, minute=59, second=59, microsecond=999999)
+            assert first.position == 0
+            assert first.end == restored_deadline
+            assert second.position == 1
+
+            # After that period expires, the next hold gets the available copy.
+            clock.move_to(restored_deadline + datetime.timedelta(microseconds=1))
+            fixture.api.update_licensepool_and_hold_queue(fixture.pool)
+            assert first.end == restored_deadline
+            assert second.position == 0
+            assert second.end == (
+                utc_now() + datetime.timedelta(days=pickup_days)
+            ).replace(hour=23, minute=59, second=59, microsecond=999999)
+
+    def test_recalculation_preserves_and_assigns_hold_deadlines(
+        self, opds2_with_odl_api_fixture: OPDS2WithODLApiFixture
+    ) -> None:
+        """Preserves an existing deadline and assigns one to a newly reserved hold."""
+        fixture = opds2_with_odl_api_fixture
+        pickup_days = 5
+        fixture.collection.default_reservation_period = pickup_days
+
+        with freeze_time("2030-01-01 12:00:00"):
+            previous_deadline = datetime.datetime(2030, 1, 2, tzinfo=datetime.UTC)
+            queued_deadline = datetime.datetime(2030, 1, 10, tzinfo=datetime.UTC)
+            previously_reserved, _ = fixture.pool.on_hold_to(
+                fixture.db.patron(),
+                position=0,
+                start=utc_now() - datetime.timedelta(days=3),
+                end=previous_deadline,
+            )
+            newly_reserved, _ = fixture.pool.on_hold_to(
+                fixture.db.patron(),
+                position=1,
+                start=utc_now() - datetime.timedelta(days=2),
+                end=None,
+            )
+            queued, _ = fixture.pool.on_hold_to(
+                fixture.db.patron(),
+                position=2,
+                start=utc_now() - datetime.timedelta(days=1),
+                end=queued_deadline,
+            )
+            fixture.pool.licenses_reserved = 2
+            fixture.api.recalculate_holds_in_license_pool(fixture.pool)
+            new_deadline = (utc_now() + datetime.timedelta(days=pickup_days)).replace(
+                hour=23, minute=59, second=59, microsecond=999999
+            )
+
+        assert previously_reserved.position == 0
+        assert previously_reserved.end == previous_deadline
+        assert newly_reserved.position == 0
+        assert newly_reserved.end == new_deadline
+        assert queued.position == 1
+        assert queued.end == queued_deadline
 
 
 class TestODLImporter:
@@ -2037,6 +2458,20 @@ class TestOdlAndOdl2Importer:
             available=10, left=4, license=LicenseHelper(concurrency=11, expires=expiry)
         )
         license_dict = license_helper.dict
+        license_dict["checkouts"]["active"] = [
+            {
+                "href": "https://source/loans/1",
+                "id": "loan-1",
+                "patron": "patron-1",
+                "expires": "2025-01-02T03:04:05Z",
+            },
+            {
+                "href": "https://source/loans/2",
+                "id": "loan-2",
+                "patron": "patron-2",
+                "expires": "2025-01-03T03:04:05Z",
+            },
+        ]
         parsed = ODLImporter.parse_license_info(
             json.dumps(license_dict), info_link, checkout_link
         )
@@ -2046,6 +2481,7 @@ class TestOdlAndOdl2Importer:
         assert parsed.expires == expiry  # type: ignore[union-attr]
         assert parsed.status == LicenseStatus.available  # type: ignore[union-attr]
         assert parsed.identifier == license_helper.license.identifier  # type: ignore[union-attr]
+        assert parsed.source_loans == 2  # type: ignore[union-attr]
 
         # No identifier
         license_dict = license_info_dict()

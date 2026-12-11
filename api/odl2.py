@@ -310,6 +310,7 @@ class ODL2Importer(BaseODLImporter[ODL2Settings], OPDS2Importer):
                         status=LicenseStatus.unavailable,
                         checkouts_available=0,
                         checkouts_left=0,
+                        source_loans=0,
                         expires=expires,
                         terms_concurrency=concurrency,
                         total_checkouts=total_checkouts,

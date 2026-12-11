@@ -165,6 +165,26 @@ class TestCirculationAPI:
         loan, hold, is_new = self.borrow(circulation_api)
         assert 3 == circulation_api.analytics.count
 
+    def test_borrowing_hold_sends_hold_pickup_event(
+        self, circulation_api: CirculationAPIFixture
+    ):
+        existing_hold, _ = circulation_api.pool.on_hold_to(circulation_api.patron)
+        loaninfo = LoanInfo.from_license_pool(
+            circulation_api.pool,
+            start_date=utc_now(),
+            end_date=utc_now() + timedelta(seconds=3600),
+            external_identifier=circulation_api.db.fresh_str(),
+        )
+        circulation_api.remote.queue_checkout(loaninfo)
+
+        loan, hold, is_new = self.borrow(circulation_api)
+
+        assert loan is not None
+        assert hold is None
+        assert is_new
+        assert circulation_api.analytics.count == 2
+        assert circulation_api.analytics.event_type == CirculationEvent.CM_HOLD_PICKUP
+
     # Finland
     def test_borrow_is_added_to_checkout_history(
         self, circulation_api: CirculationAPIFixture
