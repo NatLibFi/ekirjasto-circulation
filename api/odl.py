@@ -5,8 +5,9 @@ import datetime
 import uuid
 from abc import ABC
 from collections.abc import Callable
+from dataclasses import dataclass
 from functools import cached_property, partial
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 import dateutil
 from dependency_injector.wiring import Provide, inject
@@ -68,6 +69,7 @@ from core.model import (
     Session,
     get_one,
 )
+from core.model.circulationevent import CirculationEvent
 from core.model.licensing import LicenseStatus
 from core.model.patron import Patron
 from core.opds_import import (
@@ -83,6 +85,20 @@ from core.util.datetime_helpers import to_utc, utc_now
 from core.util.http import HTTP, BadResponseException, RemoteIntegrationException
 from core.util.log import LoggerMixin
 from core.util.pydantic import HttpUrl
+
+
+@dataclass(frozen=True)
+class LicenseRefreshResult:
+    fetched: tuple[LicenseData, ...]
+    failed: tuple[License, ...]
+
+    @property
+    def complete(self) -> bool:
+        return not self.failed
+
+    @property
+    def verified_capacity(self) -> int:
+        return sum(data.currently_available_loans or 0 for data in self.fetched)
 
 
 class ODLAPIConstants:
@@ -352,7 +368,9 @@ class BaseODLAPI(
                 f"Loan {loan.id} was {loan_status.status} was already returned early, revoked by the distributor, or it expired."
             )
             loan.license.checkin()
-            self.update_licensepool_and_hold_queue(loan.license_pool)
+            self.update_licensepool_and_hold_queue(
+                loan.license_pool, refresh_source=True
+            )
             return
 
         assert loan_status.links  # To satisfy mypy
@@ -383,7 +401,7 @@ class BaseODLAPI(
             )
             raise CannotReturn()
         loan.license.checkin()
-        self.update_licensepool_and_hold_queue(loan.license_pool)
+        self.update_licensepool_and_hold_queue(loan.license_pool, refresh_source=True)
 
     def checkout(
         self,
@@ -421,7 +439,7 @@ class BaseODLAPI(
         if not any(l for l in licensepool.licenses if not l.is_inactive):
             raise NoLicenses()
         # Make sure pool info is updated.
-        self.update_licensepool_and_hold_queue(licensepool)
+        self.update_licensepool_and_hold_queue(licensepool, refresh_source=True)
 
         # If there's a holds queue, the patron must have a non-expired hold
         # with position 0 to check out the book.
@@ -475,14 +493,13 @@ class BaseODLAPI(
 
         # No best available licenses were found in the first place or, for some reason, there's no status.
         if license_ is None or loan_status is None:
-            # Instantly get updated information from licenses.
+            # Instantly update availability.
             licensepool.update_availability_from_licenses()
             # If we have a hold, it means we thought the book was available, but it wasn't.
             if hold:
-                # Preserve the original pickup deadline despite the shortage.
-                self.recalculate_holds_in_license_pool(
-                    licensepool, ignored_holds={hold}
-                )
+                # The hold still exists, so include it when returning ready holds
+                # to the queue after the provider reports no available copy.
+                self.recalculate_holds_in_license_pool(licensepool)
                 raise NoAvailableCopiesWhenReserved()
             raise NoAvailableCopies()
 
@@ -737,10 +754,9 @@ class BaseODLAPI(
     def refresh_hold_availability(self, licensepool: LicensePool) -> set[int]:
         """Return ready hold IDs covered by freshly verified license capacity.
 
-        This check never recalculates the queue or changes pickup deadlines.
+        The source refresh also updates the pool and its hold queue.
         Existing pickup reservations consume capacity even if their patrons
-        have already been notified or have no push token. Check locally free
-        licenses first and stop once every pickup reservation is covered.
+        have already been notified or have no push token.
         """
         now = utc_now()
         ready_holds = [
@@ -751,47 +767,94 @@ class BaseODLAPI(
         if not ready_holds:
             return set()
 
-        licenses = sorted(
-            (license for license in licensepool.licenses if not license.is_missing),
-            key=lambda license: (
-                not license.is_available_for_borrowing,
-                license.id or 0,
-            ),
-        )
-        refreshed: list[LicenseData] = []
-        verified_capacity = 0
-        for license in licenses:
-            if verified_capacity >= len(ready_holds):
-                break
-            if not license.status_url:
-                continue
-            data = BaseODLImporter.fetch_and_parse_license_data(
-                license.status_url,
-                license.checkout_url,
-                license.identifier,
-                license.expires,
-                license.terms_concurrency,
-                self._get,
-            )
-            if data is None:
-                continue
-            refreshed.append(data)
-            verified_capacity += data.currently_available_loans or 0
-
-        for data in refreshed:
-            data.add_to_pool(self._db, licensepool)
+        result = self.refresh_license_data(licensepool)
+        self.apply_license_refresh_result(licensepool, result)
 
         eligible: set[int] = set()
-        for hold in ready_holds[:verified_capacity]:
+        for hold in ready_holds[: result.verified_capacity]:
             hold_id = hold.id
             if hold_id is not None and hold.position == 0:
                 eligible.add(hold_id)
         return eligible
 
+    def _fetch_license_data(self, license: License) -> LicenseData | None:
+        """Fetch one license's current data. Errors are handled by the caller."""
+        if not license.status_url:
+            return None
+        return BaseODLImporter.fetch_and_parse_license_data(
+            license.status_url,
+            license.checkout_url,
+            license.identifier,
+            license.expires,
+            license.terms_concurrency,
+            self._get,
+        )
+
+    def refresh_license_data(self, licensepool: LicensePool) -> LicenseRefreshResult:
+        """Fetch current license data without changing local license or pool state."""
+        fetched: list[LicenseData] = []
+        failed: list[License] = []
+        for license in licensepool.licenses:
+            # Unavailable licenses stay unavailable and do not need a source check.
+            if license.status == LicenseStatus.unavailable:
+                continue
+            if not license.status_url:
+                self.log.warning(
+                    "Unable to refresh license %s in pool %s without a status URL",
+                    license.identifier,
+                    licensepool.identifier,
+                )
+                failed.append(license)
+                license.unsuccessful_refresh = utc_now()
+                continue
+            try:
+                data = self._fetch_license_data(license)
+            except Exception:
+                self.log.exception(
+                    "Unable to refresh license %s in pool %s",
+                    license.identifier,
+                    licensepool.identifier,
+                )
+                failed.append(license)
+                license.unsuccessful_refresh = utc_now()
+                continue
+            if data is None:
+                failed.append(license)
+                license.unsuccessful_refresh = utc_now()
+                continue
+            license.refreshed = utc_now()
+            license.unsuccessful_refresh = None
+            fetched.append(data)
+        return LicenseRefreshResult(tuple(fetched), tuple(failed))
+
+    def apply_license_refresh_result(
+        self,
+        licensepool: LicensePool,
+        result: LicenseRefreshResult,
+        ignored_holds: set[Hold] | None = None,
+    ) -> None:
+        """Apply fetched data and treat failed checks as zero available copies."""
+        for data in result.fetched:
+            data.add_to_pool(self._db, licensepool)
+        for license in result.failed:
+            license.checkouts_available = 0
+        if not result.complete:
+            self.log.warning(
+                "License refresh for pool %s was partial: %s of %s licenses refreshed",
+                licensepool.identifier,
+                len(result.fetched),
+                len(result.fetched) + len(result.failed),
+            )
+        self.update_licensepool_and_hold_queue(
+            licensepool,
+            ignored_holds=ignored_holds,
+            as_of=utc_now() if result.complete else CirculationEvent.NO_DATE,
+        )
+
     def recalculate_holds_in_license_pool(
         self, licensepool: LicensePool, ignored_holds: set[Hold] | None = None
     ) -> None:
-        """Preserve pickup reservations and assign remaining capacity to the queue."""
+        """Assign verified reserved capacity to holds in start-date order."""
         now = utc_now()
         ignored_ids = {hold.id for hold in (ignored_holds or set())}
         holds = [
@@ -799,28 +862,22 @@ class BaseODLAPI(
             for hold in licensepool.holds_by_start_date()
             if hold.id not in ignored_ids
         ]
-        protected = [
-            hold
-            for hold in holds
-            if hold.position == 0 and hold.end is not None and hold.end > now
-        ]
-        protected_ids = {hold.id for hold in protected}
-        waiting = [hold for hold in holds if hold.id not in protected_ids]
-        # Active pickup reservations retain their copy until their deadline,
-        # even when a full availability refresh reports fewer reserved copies.
-        new_capacity = max(0, (licensepool.licenses_reserved or 0) - len(protected))
-        ready_for_checkout = waiting[:new_capacity]
-        waiting = waiting[new_capacity:]
+        capacity = max(0, licensepool.licenses_reserved or 0)
+        ready_for_checkout = holds[:capacity]
+        waiting = holds[capacity:]
         self.log.info(
             f"Holds in License pool [{licensepool.identifier}]: {len(holds)} "
-            f"holds / {len(protected)} protected / "
-            f"{len(ready_for_checkout)} newly ready / {len(waiting)} in queue"
+            f"holds / {len(ready_for_checkout)} ready / {len(waiting)} in queue"
         )
 
         assert self.collection is not None
         default_reservation_period = self.collection.default_reservation_period
-        # Only newly ready holds get a deadline from the current admin setting.
         for hold in ready_for_checkout:
+            # Keep the existing deadline for holds that remain ready.
+            if hold.position == 0 and hold.end is not None:
+                continue
+            # Newly ready holds are set a deadline according to library settings.
+
             hold.position = 0
             hold.end = (
                 now + datetime.timedelta(days=default_reservation_period)
@@ -829,15 +886,38 @@ class BaseODLAPI(
         # Update the rest of the queue.
         for idx, hold in enumerate(waiting):
             position = idx + 1
+            was_ready = hold.position == 0
             if hold.position != position:
                 hold.position = position
+            if was_ready:
+                # A hold returning from ready status (availability changed) gets a
+                # fresh one-year deadline.
+                hold.end = now + datetime.timedelta(days=365)
+            # If no end date is set, set it now according to E-kirjasto's one year
+            # expiration limit.
+            elif hold.end is None:
+                hold.end = now + datetime.timedelta(days=365)
 
     def update_licensepool_and_hold_queue(
-        self, licensepool: LicensePool, ignored_holds: set[Hold] | None = None
+        self,
+        licensepool: LicensePool,
+        ignored_holds: set[Hold] | None = None,
+        refresh_source: bool = False,
+        as_of: datetime.datetime | object | None = None,
     ) -> None:
-        """Update availability information of the license pool and recaulculate its holds queue."""
+        """Update pool availability and recalculate its hold queue."""
+        if refresh_source:
+            result = self.refresh_license_data(licensepool)
+            self.apply_license_refresh_result(
+                licensepool, result, ignored_holds=ignored_holds
+            )
+            return
         licensepool.update_availability_from_licenses(
-            as_of=utc_now(), ignored_holds=ignored_holds
+            as_of=cast(
+                datetime.datetime | None,
+                as_of if as_of is not None else utc_now(),
+            ),
+            ignored_holds=ignored_holds,
         )
         self.recalculate_holds_in_license_pool(licensepool, ignored_holds=ignored_holds)
 
@@ -913,7 +993,7 @@ class BaseODLAPI(
         loan.license.checkin()
         self.log.info(f"Deleting loan #{loan.id}")
         _db.delete(loan)
-        self.update_licensepool_and_hold_queue(loan.license_pool)
+        self.update_licensepool_and_hold_queue(loan.license_pool, refresh_source=True)
 
 
 class ODLAPI(
@@ -1028,6 +1108,7 @@ class BaseODLImporter(BaseOPDSImporter[SettingsType], ABC):
             checkouts_available=document.checkouts.available,
             status=document.status,
             terms_concurrency=document.terms.concurrency,
+            source_loans=len(document.checkouts.active),
             **(metadata or {}),
             content_types=list(document.formats),
         )
