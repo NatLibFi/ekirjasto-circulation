@@ -434,13 +434,14 @@ class ODL2Importer(BaseODLImporter[ODL2Settings], OPDS2Importer):
         # OPDS2 importer from acquisition links) whose DRM scheme has been
         # configured to be skipped.
         skipped_drm_schemes = set(self.settings.skipped_drm_schemes)
-        if skipped_drm_schemes:
+        if skipped_drm_schemes and metadata.circulation:
             metadata.circulation.formats = [
                 format_data
                 for format_data in metadata.circulation.formats
                 if format_data.drm_scheme not in skipped_drm_schemes
             ]
 
+        self.recover_missing_licenses(metadata)
         return metadata
 
 

@@ -20,7 +20,7 @@ from api.saml.metadata.model import (
     SAMLSubject,
 )
 from core.coverage import CoverageFailure
-from core.metadata_layer import LinkData
+from core.metadata_layer import LinkData, TimestampData
 from core.model import (
     Collection,
     Contributor,
@@ -1631,6 +1631,58 @@ def opds_import_monitor_fixture(
 
 
 class TestOPDSImportMonitor:
+    def test_import_context_is_shared_across_feed_pages(
+        self,
+        db: DatabaseTransactionFixture,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        collection = db.collection(
+            external_account_id="http://url/", data_source_name="OPDS"
+        )
+        monitor = OPDSImportMonitor(db.session, collection, OPDSImporter)
+        starts = []
+
+        monkeypatch.setattr(
+            monitor, "_get_feeds", lambda: [("first", b"1"), ("second", b"2")]
+        )
+
+        def import_page(
+            feed: bytes,
+        ) -> tuple[list[Edition], dict[str, list[CoverageFailure]]]:
+            starts.append(monitor.importer.import_started_at)
+            return [], {}
+
+        monkeypatch.setattr(monitor, "import_one_feed", import_page)
+        monitor.run_once(TimestampData())
+
+        assert len(starts) == 2
+        assert starts[0] is not None
+        assert starts[0] == starts[1]
+        assert monitor.importer.import_started_at is None
+
+    def test_import_context_is_cleared_after_failure(
+        self,
+        db: DatabaseTransactionFixture,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        collection = db.collection(
+            external_account_id="http://url/", data_source_name="OPDS"
+        )
+        monitor = OPDSImportMonitor(db.session, collection, OPDSImporter)
+        starts = []
+
+        def fail_run(progress: TimestampData) -> TimestampData:
+            starts.append(monitor.importer.import_started_at)
+            raise RuntimeError("import failed")
+
+        monkeypatch.setattr(monitor, "_run_import_once", fail_run)
+        with pytest.raises(RuntimeError, match="import failed"):
+            monitor.run_once(TimestampData())
+
+        assert len(starts) == 1
+        assert starts[0] is not None
+        assert monitor.importer.import_started_at is None
+
     def test_constructor(self, db: DatabaseTransactionFixture):
         session = db.session
 
