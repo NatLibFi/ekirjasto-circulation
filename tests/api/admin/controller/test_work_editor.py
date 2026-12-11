@@ -228,6 +228,27 @@ class TestWorkController:
         [entry] = feed["entries"]
         assert entry["title"] == "Quite British"
 
+    def test_details_for_work_without_usable_delivery_mechanism(
+        self, work_fixture: WorkFixture
+    ):
+        [pool] = work_fixture.english_1.license_pools
+        [lpdm] = pool.delivery_mechanisms
+        lpdm.delivery_mechanism.content_type = "unsupported"
+
+        with work_fixture.request_context_with_library_and_admin("/"):
+            response = work_fixture.manager.admin_work_controller.details(
+                pool.identifier.type, pool.identifier.identifier
+            )
+
+        assert response.status_code == 200
+        feed = feedparser.parse(response.get_data())
+        [entry] = feed["entries"]
+        assert entry["title"] == "Quite British"
+        rels = [link["rel"] for link in entry["links"]]
+        assert "edit" in rels
+        assert "http://librarysimplified.org/terms/rel/hide" in rels
+        assert "http://opds-spec.org/acquisition/borrow" not in rels
+
     def test_roles(self, work_fixture: WorkFixture):
         roles = work_fixture.manager.admin_work_controller.roles()
         assert Contributor.Role.ILLUSTRATOR in list(roles.values())
