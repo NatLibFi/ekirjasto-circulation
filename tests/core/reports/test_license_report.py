@@ -57,6 +57,9 @@ class TestLicenseReport:
             terms_concurrency=2,
         )
         license_.created = availability_time
+        license_.source_loans = 3
+        license_.refreshed = availability_time
+        license_.unsuccessful_refresh = datetime(2024, 1, 3, tzinfo=timezone.utc)
         license_.license_type = LicenseType.loan_limited
         license_.total_checkouts = 10
         license_.price_value = 12.5
@@ -98,6 +101,9 @@ class TestLicenseReport:
         license_row = next(row for row in rows if row["License identifier"])
         assert license_row["License identifier"] == "license-1"
         assert license_row["License created"] == "2024-01-02"
+        assert license_row["Source loans"] == "3"
+        assert license_row["License refreshed"] == "2024-01-02"
+        assert license_row["License unsuccessful refresh"] == "2024-01-03"
         assert license_row["License type"] == "loan_limited"
         assert license_row["License checkouts left"] == "7"
         assert license_row["License concurrency"] == "2"

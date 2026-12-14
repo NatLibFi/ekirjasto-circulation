@@ -132,6 +132,9 @@ class WorkController(CirculationManagerController, AdminPermissionsControllerMix
                 "checkout_url": license.checkout_url,
                 "is_missing": license.is_missing,
                 "last_checked": timestamp(license.last_checked),
+                "source_loans": license.source_loans,
+                "refreshed": timestamp(license.refreshed),
+                "unsuccessful_refresh": timestamp(license.unsuccessful_refresh),
                 "loans": [loan_data(loan) for loan in loans_by_start(license.loans)],
             }
 

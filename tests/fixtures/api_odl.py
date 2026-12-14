@@ -12,6 +12,7 @@ from requests import Response
 from api.odl import BaseODLImporter, ODLImporter
 from api.odl2 import ODL2API, ODL2Importer
 from core.coverage import CoverageFailure
+from core.metadata_layer import LicenseData
 from core.model import Edition, LicensePool, Work
 from tests.core.mock import MockRequestsResponse
 from tests.fixtures.files import OPDS2WithODLFilesFixture, OPDSODLFilesFixture
@@ -19,6 +20,24 @@ from tests.fixtures.files import OPDS2WithODLFilesFixture, OPDSODLFilesFixture
 if TYPE_CHECKING:
     from tests.fixtures.database import DatabaseTransactionFixture
     from tests.fixtures.odl import ODLTestFixture
+
+
+def mirror_local_license_state(api: Any) -> None:
+    """Make license refreshes return the state currently stored locally."""
+
+    def fetch(license: Any) -> LicenseData:
+        return LicenseData(
+            identifier=license.identifier,
+            checkout_url=license.checkout_url,
+            status_url=license.status_url,
+            status=license.status,
+            checkouts_available=license.checkouts_available,
+            expires=license.expires,
+            checkouts_left=license.checkouts_left,
+            terms_concurrency=license.terms_concurrency,
+        )
+
+    api._fetch_license_data = fetch
 
 
 class LicenseHelper:
