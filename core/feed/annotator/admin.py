@@ -3,15 +3,36 @@ from datetime import datetime
 from api.circulation import CirculationAPI
 from core.feed.annotator.circulation import LibraryAnnotator
 from core.feed.annotator.verbose import VerboseAnnotator
-from core.feed.types import FeedData, Link, WorkEntry
+from core.feed.opds import UnfulfillableWork
+from core.feed.types import Acquisition, FeedData, Link, WorkEntry
 from core.lane import Pagination
 from core.model import DataSource
 from core.model.library import Library
+from core.model.licensing import LicensePool, LicensePoolDeliveryMechanism
+from core.model.patron import Hold
 
 
 class AdminAnnotator(LibraryAnnotator):
     def __init__(self, circulation: CirculationAPI | None, library: Library) -> None:
         super().__init__(circulation, None, library)
+
+    def borrow_link(
+        self,
+        active_license_pool: LicensePool,
+        borrow_mechanism: LicensePoolDeliveryMechanism | None,
+        fulfillment_mechanisms: list[LicensePoolDeliveryMechanism],
+        active_hold: Hold | None = None,
+    ) -> Acquisition | None:
+        """Keep admin work details available without an unusable borrow link."""
+        try:
+            return super().borrow_link(
+                active_license_pool,
+                borrow_mechanism,
+                fulfillment_mechanisms,
+                active_hold,
+            )
+        except UnfulfillableWork:
+            return None
 
     def annotate_work_entry(
         self, entry: WorkEntry, updated: datetime | None = None

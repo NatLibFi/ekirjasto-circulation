@@ -380,6 +380,7 @@ class BaseOPDSImporter(
             )
         self._collection_id = collection.id
         self._integration_configuration_id = collection.integration_configuration_id
+        self.import_started_at: datetime | None = None
         if data_source_name is None:
             # Use the Collection data_source for OPDS import.
             data_source = self.collection.data_source
@@ -548,6 +549,23 @@ class BaseOPDSImporter(
         return pool, work
 
     def import_from_feed(
+        self, feed: str | bytes, feed_url: str | None = None
+    ) -> tuple[
+        list[Edition],
+        list[LicensePool],
+        list[Work],
+        dict[str, list[CoverageFailure]],
+    ]:
+        owns_import_context = self.import_started_at is None
+        if owns_import_context:
+            self.import_started_at = utc_now()
+        try:
+            return self._import_from_feed(feed, feed_url)
+        finally:
+            if owns_import_context:
+                self.import_started_at = None
+
+    def _import_from_feed(
         self, feed: str | bytes, feed_url: str | None = None
     ) -> tuple[
         list[Edition],
@@ -823,6 +841,7 @@ class OPDSImporter(BaseOPDSImporter[OPDSImporterSettings]):
                     combined_circ["data_source"] = self.data_source_name
 
                 combined_circ["primary_identifier"] = identifier_obj
+                combined_circ["import_started_at"] = self.import_started_at
 
                 combined_circ["should_track_playtime"] = xml_data_dict.get(
                     "should_track_playtime", False
@@ -1964,6 +1983,14 @@ class OPDSImportMonitor(CollectionMonitor):
         :return: A new TimestampData object with an achievements field
             containing details of the operation.
         """
+        previous_import_start = self.importer.import_started_at
+        self.importer.import_started_at = utc_now()
+        try:
+            return self._run_import_once(progress)
+        finally:
+            self.importer.import_started_at = previous_import_start
+
+    def _run_import_once(self, progress: TimestampData) -> TimestampData:
         feeds = self._get_feeds()
         total_imported = 0
         total_failures = 0
