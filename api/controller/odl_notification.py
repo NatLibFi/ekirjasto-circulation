@@ -14,7 +14,6 @@ from api.problem_details import (
     INVALID_LOAN_FOR_ODL_NOTIFICATION,
     NO_ACTIVE_LOAN,
 )
-from core.model import get_one
 from core.model.credential import Credential
 from core.model.licensing import License
 from core.model.patron import Loan, Patron
@@ -51,12 +50,6 @@ class ODLNotificationController(CirculationManagerController):
         )
         return loan
 
-    # TODO: This method is deprecated and should be removed once all the loans
-    #   created using the old endpoint have expired.
-    def notify_deprecated(self, loan_id: int) -> Response:
-        loan = get_one(self._db, Loan, id=loan_id)
-        return self._process_notification(loan)
-
     def notify(
         self, patron_identifier: str | None, license_identifier: str | None
     ) -> Response:
@@ -67,7 +60,6 @@ class ODLNotificationController(CirculationManagerController):
         return self._process_notification(loan)
 
     def _process_notification(self, loan: Loan | None) -> Response:
-        library = flask.request.library  # type: ignore
         status_doc_json = flask.request.data
 
         try:
@@ -95,9 +87,6 @@ class ODLNotificationController(CirculationManagerController):
             # We might be out of sync with the distributor. Mark the loan as expired and update the license pool.
             if not status_doc.active:
                 self.log.info(f"Loan status was {status_doc.status}, will delete loan")
-                api = self.manager.circulation_apis[library.id].api_for_license_pool(
-                    loan.license_pool
-                )
-                api.delete_expired_loan(loan)
+                self.circulation.distributor_checkin(loan)
 
         return Response(_("Success"), 200)
