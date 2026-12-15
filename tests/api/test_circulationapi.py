@@ -1055,7 +1055,7 @@ class TestCirculationAPI:
             is None
         )
         assert 1 == circulation_api.analytics.count
-        assert CirculationEvent.CM_CHECKIN == circulation_api.analytics.event_type
+        assert CirculationEvent.DISTRIBUTOR_CHECKIN == circulation_api.analytics.event_type
         assert 1 == license.checkouts_available
         assert [circulation_api.pool] == circulation_api.remote.availability_updated_for
         assert [circulation_api.pool] == (
