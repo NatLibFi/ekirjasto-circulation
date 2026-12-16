@@ -253,7 +253,7 @@ class TestODLNotificationController:
             db.session.query(CirculationEvent)
             .filter(
                 CirculationEvent.license_pool_id == loan.license_pool.id,
-                CirculationEvent.type == CirculationEvent.CM_CHECKIN,
+                CirculationEvent.type == CirculationEvent.DISTRIBUTOR_CHECKIN,
             )
             .all()
         )
