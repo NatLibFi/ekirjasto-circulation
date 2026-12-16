@@ -1726,7 +1726,7 @@ class CirculationAPI:
         self._collect_event(
             loan.patron,
             licensepool,
-            CirculationEvent.CM_CHECKIN,
+            CirculationEvent.DISTRIBUTOR_CHECKIN,
             include_neighborhood=True,
             duration=duration,
         )
