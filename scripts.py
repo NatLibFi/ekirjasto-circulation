@@ -27,8 +27,10 @@ from api.lanes import create_default_lanes
 from api.local_analytics_exporter import LocalAnalyticsExporter
 from api.metadata.novelist import NoveListAPI
 from api.metadata.nyt import NYTBestSellerAPI
-from api.opds_for_distributors import (
+from api.integration.license_providers.opds.distributors.importer import (
     OPDSForDistributorsImporter,
+)
+from api.integration.license_providers.opds.distributors.monitor import (
     OPDSForDistributorsImportMonitor,
     OPDSForDistributorsReaperMonitor,
 )

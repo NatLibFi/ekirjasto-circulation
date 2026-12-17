@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from api.circulation_exceptions import *
-from api.opds_for_distributors import (
+from api.integration.license_providers.opds.distributors import (
     OPDSForDistributorsAPI,
     OPDSForDistributorsImporter,
     OPDSForDistributorsImportMonitor,

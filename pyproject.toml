@@ -88,7 +88,7 @@ module = [
     "api.metadata.*",
     "api.integration.license_providers.odl.*",
     "api.integration.license_providers.odl.v2.*",
-    "api.opds_for_distributors",
+    "api.integration.license_providers.opds.distributors.*",
     "core.feed.*",
     "core.integration.*",
     "core.marc",

@@ -1,6 +1,8 @@
 from sqlalchemy.orm import Session
 
-from api.opds_for_distributors import OPDSForDistributorsAPI
+from api.integration.license_providers.opds.distributors.api import (
+    OPDSForDistributorsAPI,
+)
 from core.model import Library
 from core.model.collection import Collection
 from core.util.http import HTTP
