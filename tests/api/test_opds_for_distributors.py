@@ -683,7 +683,7 @@ class TestOPDSForDistributorsImporter:
             collection=collection2,
         )
 
-        with patch("core.opds_import.get_one", wraps=get_one) as get_one_mock:
+        with patch("api.integration.license_providers.opds.v1.importer.get_one", wraps=get_one) as get_one_mock:
             importer1_lp, _ = importer1.update_work_for_edition(edition)
             importer2_lp, _ = importer2.update_work_for_edition(edition)
 

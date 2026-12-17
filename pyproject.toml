@@ -99,7 +99,6 @@ module = [
     "core.model.integration",
     "core.model.library",
     "core.opds2_import",
-    "core.opds_import",
     "core.opds_schema",
     "core.selftest",
     "core.service.*",

@@ -14,6 +14,13 @@ from uritemplate import URITemplate
 
 from api.circulation import Fulfillment, FulfillmentInfo
 from api.circulation_exceptions import CannotFulfill
+from api.integration.license_providers.opds.v1.api import BaseOPDSAPI
+from api.integration.license_providers.opds.v1.importer import BaseOPDSImporter
+from api.integration.license_providers.opds.v1.monitor import OPDSImportMonitor
+from api.integration.license_providers.opds.v1.settings import (
+    OPDSImporterLibrarySettings,
+    OPDSImporterSettings,
+)
 from api.schemas.opds import opds2, rwpm
 from api.schemas.opds.opds2 import AcquisitionObject
 from api.schemas.opds.types.link import CompactCollection
@@ -52,13 +59,6 @@ from core.model import (
     Subject,
 )
 from core.model.constants import IdentifierType
-from core.opds_import import (
-    BaseOPDSAPI,
-    BaseOPDSImporter,
-    OPDSImporterLibrarySettings,
-    OPDSImporterSettings,
-    OPDSImportMonitor,
-)
 from core.util import first_or_default
 from core.util.http import HTTP, BadResponseException
 

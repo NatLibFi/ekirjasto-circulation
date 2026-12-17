@@ -14,6 +14,9 @@ from api.circulation_exceptions import (
     DeliveryMechanismError,
     LibraryAuthorizationFailedException,
 )
+from api.integration.license_providers.opds.v1.importer import OPDSImporter
+from api.integration.license_providers.opds.v1.monitor import OPDSImportMonitor
+from api.integration.license_providers.opds.v1.settings import OPDSImporterSettings
 from api.selftest import HasCollectionSelfTests
 from core.coverage import CoverageFailure
 from core.integration.settings import BaseSettings, ConfigurationFormItem, FormField
@@ -31,7 +34,6 @@ from core.model import (
     get_one,
 )
 from core.model.constants import EditionConstants
-from core.opds_import import OPDSImporter, OPDSImporterSettings, OPDSImportMonitor
 from core.util import base64
 from core.util.datetime_helpers import utc_now
 from core.util.http import HTTP

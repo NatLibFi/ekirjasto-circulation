@@ -1,11 +1,11 @@
 import pytest
 from sqlalchemy.exc import IntegrityError
 
+from api.integration.license_providers.opds.v1.api import OPDSAPI
 from core.config import CannotLoadConfiguration, Configuration
 from core.model import create, get_one
 from core.model.configuration import ConfigurationSetting, ExternalIntegration
 from core.model.datasource import DataSource
-from core.opds_import import OPDSAPI
 from tests.fixtures.database import DatabaseTransactionFixture
 
 

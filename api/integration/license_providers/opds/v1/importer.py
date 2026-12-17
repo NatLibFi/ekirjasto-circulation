@@ -2,15 +2,12 @@ from __future__ import annotations
 
 import logging
 import traceback
-import urllib
 from abc import ABC, abstractmethod
 from collections import defaultdict
-from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
+from collections.abc import Callable, Generator, Sequence
 from datetime import datetime
-from enum import Enum
 from io import BytesIO
-from textwrap import indent
-from typing import TYPE_CHECKING, Any, Generic, TypeVar, cast, overload
+from typing import TYPE_CHECKING, Any, Generic, TypeVar, overload
 from urllib.parse import urljoin, urlparse
 from xml.etree.ElementTree import Element
 
@@ -22,26 +19,12 @@ from lxml import etree
 from requests import Response
 from sqlalchemy.orm.session import Session
 
-from api.circulation import (
-    BaseCirculationAPI,
-    BaseCirculationApiSettings,
-    Fulfillment,
-    FulfillmentInfo,
-    HoldInfo,
-    LoanInfo,
+from api.integration.license_providers.opds.v1.settings import (
+    IdentifierSource,
+    OPDSImporterSettings,
 )
-from api.circulation_exceptions import CurrentlyAvailable, FormatNotAvailable, NotOnHold
-from api.saml.credential import SAMLCredentialManager
-from core.classifier import SubjectClassifier
-from core.connection_config import ConnectionSetting
 from core.coverage import CoverageFailure
 from core.integration.base import integration_settings_load
-from core.integration.settings import (
-    BaseSettings,
-    ConfigurationFormItem,
-    ConfigurationFormItemType,
-    FormField,
-)
 from core.metadata_layer import (
     CirculationData,
     ContributorData,
@@ -51,41 +34,31 @@ from core.metadata_layer import (
     Metadata,
     ReplacementPolicy,
     SubjectData,
-    TimestampData,
 )
 from core.model import (
     Collection,
-    CoverageRecord,
     DataSource,
     Edition,
     ExternalIntegration,
     Hyperlink,
     Identifier,
     LicensePool,
-    LicensePoolDeliveryMechanism,
     Measurement,
-    Patron,
     RightsStatus,
     Subject,
     get_one,
 )
-from core.model.formats import FormatPrioritiesSettings
-from core.monitor import CollectionMonitor
-from core.saml.wayfless import (
-    SAMLWAYFlessConstants,
-    SAMLWAYFlessFulfillmentError,
-    SAMLWAYFlessSetttings,
-)
-from core.util import base64
-from core.util.datetime_helpers import datetime_utc, to_utc, utc_now
-from core.util.http import HTTP, BadResponseException
+from core.util.datetime_helpers import datetime_utc, utc_now
+from core.util.http import HTTP
 from core.util.log import LoggerMixin
 from core.util.opds_writer import OPDSFeed, OPDSMessage
-from core.util.pydantic import HttpUrl
 from core.util.xmlparser import XMLParser
 
 if TYPE_CHECKING:
     from core.model import Work
+
+
+SettingsType = TypeVar("SettingsType", bound=OPDSImporterSettings, covariant=True)
 
 
 class OPDSXMLParser(XMLParser):
@@ -100,265 +73,6 @@ class OPDSXMLParser(XMLParser):
         "drm": "http://librarysimplified.org/terms/drm",
         "palace": "http://palaceproject.io/terms",
     }
-
-
-class IdentifierSource(Enum):
-    ID = "id"
-    DCTERMS_IDENTIFIER = "first_dcterms_identifier"
-
-
-class OPDSImporterSettings(
-    ConnectionSetting,
-    SAMLWAYFlessSetttings,
-    FormatPrioritiesSettings,
-    BaseCirculationApiSettings,
-):
-    external_account_id: HttpUrl = FormField(
-        form=ConfigurationFormItem(
-            label=_("URL"),
-            required=True,
-        )
-    )
-
-    data_source: str = FormField(
-        form=ConfigurationFormItem(label=_("Data source name"), required=True)
-    )
-
-    default_audience: str | None = FormField(
-        None,
-        form=ConfigurationFormItem(
-            label=_("Default audience"),
-            description=_(
-                "If the vendor does not specify the target audience for their books, "
-                "assume the books have this target audience."
-            ),
-            type=ConfigurationFormItemType.SELECT,
-            options={
-                **{None: _("No default audience")},
-                **{
-                    audience: audience
-                    for audience in sorted(SubjectClassifier.AUDIENCES)
-                },
-            },
-            required=False,
-        ),
-    )
-
-    username: str | None = FormField(
-        None,
-        form=ConfigurationFormItem(
-            label=_("Username"),
-            description=_(
-                "If HTTP Basic authentication is required to access the OPDS feed (it usually isn't), enter the username here."
-            ),
-            weight=-1,
-        ),
-    )
-
-    password: str | None = FormField(
-        None,
-        form=ConfigurationFormItem(
-            label=_("Password"),
-            description=_(
-                "If HTTP Basic authentication is required to access the OPDS feed (it usually isn't), enter the password here."
-            ),
-            weight=-1,
-        ),
-    )
-
-    custom_accept_header: str = FormField(
-        default=",".join(
-            [
-                OPDSFeed.ACQUISITION_FEED_TYPE,
-                "application/atom+xml;q=0.9",
-                "application/xml;q=0.8",
-                "*/*;q=0.1",
-            ]
-        ),
-        form=ConfigurationFormItem(
-            label=_("Custom accept header"),
-            required=False,
-            description=_(
-                "Some servers expect an accept header to decide which file to send. You can use */* if the server doesn't expect anything."
-            ),
-            weight=-1,
-        ),
-    )
-
-    primary_identifier_source: IdentifierSource = FormField(
-        IdentifierSource.ID,
-        form=ConfigurationFormItem(
-            label=_("Identifer"),
-            required=False,
-            description=_("Which book identifier to use as ID."),
-            type=ConfigurationFormItemType.SELECT,
-            options={
-                IdentifierSource.ID: "(Default) Use <id>",
-                IdentifierSource.DCTERMS_IDENTIFIER: "Use <dcterms:identifier> first, if not exist use <id>",
-            },
-        ),
-    )
-
-
-class OPDSImporterLibrarySettings(BaseSettings):
-    pass
-
-
-class BaseOPDSAPI(
-    BaseCirculationAPI[OPDSImporterSettings, OPDSImporterLibrarySettings], ABC
-):
-    def __init__(self, _db: Session, collection: Collection):
-        super().__init__(_db, collection)
-        self.saml_wayfless_url_template = self.settings.saml_wayfless_url_template
-        self.saml_credential_manager = SAMLCredentialManager()
-
-    def checkin(self, patron: Patron, pin: str, licensepool: LicensePool) -> None:
-        # All the CM side accounting for this loan is handled by CirculationAPI
-        # since we don't have any remote API we need to call this method is
-        # just a no-op.
-        pass
-
-    def release_hold(self, patron: Patron, pin: str, licensepool: LicensePool) -> None:
-        # Since there is no such thing as a hold, there is no such
-        # thing as releasing a hold.
-        raise NotOnHold()
-
-    def place_hold(
-        self,
-        patron: Patron,
-        pin: str,
-        licensepool: LicensePool,
-        notification_email_address: str | None,
-    ) -> HoldInfo:
-        # Because all OPDS content is assumed to be simultaneously
-        # available to all patrons, there is no such thing as a hold.
-        raise CurrentlyAvailable()
-
-    def update_availability(self, licensepool: LicensePool) -> None:
-        # We already know all the availability information we're going
-        # to know, so we don't need to do anything.
-        pass
-
-    def fulfill_saml_wayfless(
-        self, template: str, patron: Patron, fulfillment: FulfillmentInfo
-    ) -> FulfillmentInfo:
-        self.log.debug(f"WAYFless acquisition link template: {template}")
-
-        db = Session.object_session(patron)
-        saml_credential = self.saml_credential_manager.lookup_saml_token_by_patron(
-            db, patron
-        )
-
-        self.log.debug(f"SAML credentials: {saml_credential}")
-
-        if not saml_credential:
-            raise SAMLWAYFlessFulfillmentError(
-                f"There are no existing SAML credentials for patron {patron}"
-            )
-
-        saml_subject = self.saml_credential_manager.extract_saml_token(saml_credential)
-
-        self.log.debug(f"SAML subject: {saml_subject}")
-
-        if not saml_subject.idp:
-            raise SAMLWAYFlessFulfillmentError(
-                f"SAML subject {saml_subject} does not contain an IdP's entityID"
-            )
-
-        acquisition_link = template.replace(
-            SAMLWAYFlessConstants.IDP_PLACEHOLDER,
-            urllib.parse.quote(saml_subject.idp, safe=""),
-        )
-        if fulfillment.content_link is None:
-            self.log.warning(
-                f"Fulfillment {fulfillment} has no content link, unable to transform it"
-            )
-            content_link = ""
-        else:
-            content_link = fulfillment.content_link
-
-        acquisition_link = acquisition_link.replace(
-            SAMLWAYFlessConstants.ACQUISITION_LINK_PLACEHOLDER,
-            urllib.parse.quote(content_link, safe=""),
-        )
-
-        self.log.debug(
-            f"Old acquisition link {fulfillment.content_link} has been transformed to {acquisition_link}"
-        )
-
-        fulfillment.content_link = acquisition_link
-        return fulfillment
-
-    def fulfill(
-        self,
-        patron: Patron,
-        pin: str,
-        licensepool: LicensePool,
-        delivery_mechanism: LicensePoolDeliveryMechanism,
-    ) -> FulfillmentInfo | Fulfillment:
-        requested_mechanism = delivery_mechanism.delivery_mechanism
-        fulfillment = None
-        for lpdm in licensepool.delivery_mechanisms:
-            if (
-                lpdm.resource is None
-                or lpdm.resource.representation is None
-                or lpdm.resource.representation.public_url is None
-            ):
-                # This LicensePoolDeliveryMechanism can't actually
-                # be used for fulfillment.
-                continue
-            if lpdm.delivery_mechanism == requested_mechanism:
-                # We found it! This is how the patron wants
-                # the book to be delivered.
-                fulfillment = lpdm
-                break
-
-        if not fulfillment:
-            # There is just no way to fulfill this loan the way the
-            # patron wants.
-            raise FormatNotAvailable()
-
-        rep = fulfillment.resource.representation
-        content_link = rep.public_url
-        media_type = rep.media_type
-
-        fulfillment_info = FulfillmentInfo(
-            licensepool.collection,
-            licensepool.data_source.name,
-            identifier_type=licensepool.identifier.type,
-            identifier=licensepool.identifier.identifier,
-            content_link=content_link,
-            content_type=media_type,
-            content=None,
-            content_expires=None,
-        )
-
-        if self.saml_wayfless_url_template:
-            fulfillment_info = self.fulfill_saml_wayfless(
-                self.saml_wayfless_url_template, patron, fulfillment_info
-            )
-
-        return fulfillment_info
-
-    def checkout(
-        self,
-        patron: Patron,
-        pin: str | None,
-        licensepool: LicensePool,
-        delivery_mechanism: LicensePoolDeliveryMechanism | None,
-    ) -> LoanInfo:
-        return LoanInfo.from_license_pool(licensepool, end_date=None)
-
-    def can_fulfill_without_loan(
-        self,
-        patron: Patron | None,
-        pool: LicensePool,
-        lpdm: LicensePoolDeliveryMechanism,
-    ) -> bool:
-        return True
-
-
-SettingsType = TypeVar("SettingsType", bound=OPDSImporterSettings, covariant=True)
 
 
 class BaseOPDSImporter(
@@ -650,24 +364,6 @@ class BaseOPDSImporter(
             list(works.values()),
             failures,
         )
-
-
-class OPDSAPI(BaseOPDSAPI):
-    @classmethod
-    def settings_class(cls) -> type[OPDSImporterSettings]:
-        return OPDSImporterSettings
-
-    @classmethod
-    def library_settings_class(cls) -> type[OPDSImporterLibrarySettings]:
-        return OPDSImporterLibrarySettings
-
-    @classmethod
-    def description(cls) -> str:
-        return "Import books from a publicly-accessible OPDS feed."
-
-    @classmethod
-    def label(cls) -> str:
-        return "OPDS Import"
 
 
 class OPDSImporter(BaseOPDSImporter[OPDSImporterSettings]):
@@ -1678,348 +1374,3 @@ class OPDSImporter(BaseOPDSImporter[OPDSImporterSettings]):
         series_name = attr.get("{http://schema.org/}name", None)
         series_position = attr.get("{http://schema.org/}position", None)
         return series_name, series_position
-
-
-class OPDSImportMonitor(CollectionMonitor):
-    """Periodically monitor a Collection's OPDS archive feed and import
-    every title it mentions.
-    """
-
-    SERVICE_NAME = "OPDS Import Monitor"
-
-    # The first time this Monitor is invoked we want to get the
-    # entire OPDS feed.
-    DEFAULT_START_TIME = CollectionMonitor.NEVER
-
-    # The protocol this Monitor works with. Subclasses that
-    # specialize OPDS import should override this.
-    PROTOCOL = ExternalIntegration.OPDS_IMPORT
-
-    def __init__(
-        self,
-        _db: Session,
-        collection: Collection,
-        import_class: type[BaseOPDSImporter[OPDSImporterSettings]],
-        force_reimport: bool = False,
-        **import_class_kwargs: Any,
-    ) -> None:
-        if not collection:
-            raise ValueError(
-                "OPDSImportMonitor can only be run in the context of a Collection."
-            )
-
-        if collection.protocol != self.PROTOCOL:
-            raise ValueError(
-                "Collection %s is configured for protocol %s, not %s."
-                % (collection.name, collection.protocol, self.PROTOCOL)
-            )
-
-        data_source = self.data_source(collection)
-        if not data_source:
-            raise ValueError(
-                "Collection %s has no associated data source." % collection.name
-            )
-
-        self.force_reimport = force_reimport
-
-        self.importer = import_class(_db, collection=collection, **import_class_kwargs)
-        settings = self.importer.settings
-        self.username = settings.username
-        self.password = settings.password
-        self.feed_url = settings.external_account_id
-
-        self.custom_accept_header = settings.custom_accept_header
-        self._max_retry_count = settings.max_retry_count
-
-        parsed_url = urlparse(self.feed_url)
-        self._feed_base_url = f"{parsed_url.scheme}://{parsed_url.hostname}{(':' + str(parsed_url.port)) if parsed_url.port else ''}/"
-        super().__init__(_db, collection)
-
-    def _get(
-        self, url: str, headers: Mapping[str, str] | None = None, **kwargs: Any
-    ) -> Response:
-        """Make the sort of HTTP request that's normal for an OPDS feed.
-
-        Long timeout, raise error on anything but 2xx or 3xx.
-        """
-
-        headers = self._update_headers(headers)
-        kwargs["timeout"] = 120
-        kwargs["max_retry_count"] = self._max_retry_count
-        kwargs["allowed_response_codes"] = ["2xx", "3xx"]
-        if not url.startswith("http"):
-            url = urljoin(self._feed_base_url, url)
-        return HTTP.get_with_timeout(url, headers=headers, **kwargs)
-
-    def _get_accept_header(self) -> str:
-        return ",".join(
-            [
-                OPDSFeed.ACQUISITION_FEED_TYPE,
-                "application/atom+xml;q=0.9",
-                "application/xml;q=0.8",
-                "*/*;q=0.1",
-            ]
-        )
-
-    def _update_headers(self, headers: Mapping[str, str] | None) -> dict[str, str]:
-        headers = dict(headers) if headers else {}
-        if self.username and self.password and not "Authorization" in headers:
-            headers["Authorization"] = "Basic %s" % base64.b64encode(
-                f"{self.username}:{self.password}"
-            )
-
-        if self.custom_accept_header:
-            headers["Accept"] = self.custom_accept_header
-        elif not "Accept" in headers:
-            headers["Accept"] = self._get_accept_header()
-
-        return headers
-
-    def data_source(self, collection: Collection) -> DataSource | None:
-        """Returns the data source name for the given collection.
-
-        By default, this URL is stored as a setting on the collection, but
-        subclasses may hard-code it.
-        """
-        return collection.data_source
-
-    def feed_contains_new_data(self, feed: bytes | str) -> bool:
-        """Does the given feed contain any entries that haven't been imported
-        yet?
-        """
-        if self.force_reimport:
-            # We don't even need to check. Always treat the feed as
-            # though it contained new data.
-            return True
-
-        # For every item in the last page of the feed, check when that
-        # item was last updated.
-        last_update_dates = self.importer.extract_last_update_dates(feed)
-
-        new_data = False
-        for raw_identifier, remote_updated in last_update_dates:
-            identifier = self.importer.parse_identifier(raw_identifier)
-            if not identifier:
-                # Maybe this is new, maybe not, but we can't associate
-                # the information with an Identifier, so we can't do
-                # anything about it.
-                self.log.info(
-                    f"Ignoring {raw_identifier} because unable to turn into an Identifier."
-                )
-                continue
-
-            if self.identifier_needs_import(identifier, remote_updated):
-                new_data = True
-                break
-        return new_data
-
-    def identifier_needs_import(
-        self, identifier: Identifier | None, last_updated_remote: datetime | None
-    ) -> bool:
-        """Does the remote side have new information about this Identifier?
-
-        :param identifier: An Identifier.
-        :param last_update_remote: The last time the remote side updated
-            the OPDS entry for this Identifier.
-        """
-        if not identifier:
-            return False
-
-        record = CoverageRecord.lookup(
-            identifier,
-            self.importer.data_source,
-            operation=CoverageRecord.IMPORT_OPERATION,
-            collection=self.collection,
-        )
-
-        if not record:
-            # We have no record of importing this Identifier. Import
-            # it now.
-            self.log.info(
-                "Counting %s as new because it has no CoverageRecord.", identifier
-            )
-            return True
-
-        # If there was a transient failure last time we tried to
-        # import this book, try again regardless of whether the
-        # feed has changed.
-        if record.status == CoverageRecord.TRANSIENT_FAILURE:
-            self.log.info(
-                "Counting %s as new because previous attempt resulted in transient failure: %s",
-                identifier,
-                record.exception,
-            )
-            return True
-
-        # If our last attempt was a success or a persistent
-        # failure, we only want to import again if something
-        # changed since then.
-
-        if record.timestamp:
-            # We've imported this entry before, so don't import it
-            # again unless it's changed.
-
-            if not last_updated_remote:
-                # The remote isn't telling us whether the entry
-                # has been updated. Import it again to be safe.
-                self.log.info(
-                    "Counting %s as new because remote has no information about when it was updated.",
-                    identifier,
-                )
-                return True
-
-            if to_utc(last_updated_remote) >= to_utc(record.timestamp):
-                # This book has been updated.
-                self.log.info(
-                    "Counting %s as new because its coverage date is %s and remote has %s.",
-                    identifier,
-                    record.timestamp,
-                    last_updated_remote,
-                )
-                return True
-        return False
-
-    def _verify_media_type(self, url: str, response: Response) -> None:
-        # Make sure we got an OPDS feed, and not an error page that was
-        # sent with a 200 status code.
-        media_type = response.headers.get("Content-Type")
-        if not media_type or not any(
-            x in media_type for x in (OPDSFeed.ATOM_LIKE_TYPES)
-        ):
-            message = "Expected Atom feed, got %s" % media_type
-            raise BadResponseException(url, message=message, response=response)
-
-    def follow_one_link(
-        self, url: str, do_get: Callable[..., Response] | None = None
-    ) -> tuple[list[str], bytes | None]:
-        """Download a representation of a URL and extract the useful
-        information.
-
-        :return: A 2-tuple (next_links, feed). `next_links` is a list of
-            additional links that need to be followed. `feed` is the content
-            that needs to be imported.
-        """
-        self.log.info("Following next link: %s", url)
-        get = do_get or self._get
-        response = get(url, {})
-        feed = response.content
-
-        self._verify_media_type(url, response)
-
-        new_data = self.feed_contains_new_data(feed)
-
-        if new_data:
-            # There's something new on this page, so we need to check
-            # the next page as well.
-            next_links = self.importer.extract_next_links(feed)
-            return next_links, feed
-        else:
-            # There's nothing new, so we don't need to import this
-            # feed or check the next page.
-            self.log.info("No new data.")
-            return [], None
-
-    def import_one_feed(
-        self, feed: bytes | str
-    ) -> tuple[list[Edition], dict[str, list[CoverageFailure]]]:
-        """Import every book mentioned in an OPDS feed."""
-
-        # Because we are importing into a Collection, we will immediately
-        # mark a book as presentation-ready if possible.
-        imported_editions, pools, works, failures = self.importer.import_from_feed(
-            feed, feed_url=self.feed_url
-        )
-
-        # Create CoverageRecords for the successful imports.
-        for edition in imported_editions:
-            record = CoverageRecord.add_for(
-                edition,
-                self.importer.data_source,
-                CoverageRecord.IMPORT_OPERATION,
-                status=CoverageRecord.SUCCESS,
-                collection=self.collection,
-            )
-
-        # Create CoverageRecords for the failures.
-        for urn, failure_items in list(failures.items()):
-            for failure_item in failure_items:
-                failure_item.to_coverage_record(
-                    operation=CoverageRecord.IMPORT_OPERATION
-                )
-
-        return imported_editions, failures
-
-    def _get_feeds(self) -> Iterable[tuple[str, bytes]]:
-        feeds = []
-        queue = [self.feed_url]
-        seen_links = set()
-
-        # First, follow the feed's next links until we reach a page with
-        # nothing new. If any link raises an exception, nothing will be imported.
-
-        while queue:
-            new_queue = []
-
-            for link in queue:
-                if link in seen_links:
-                    continue
-                next_links, feed = self.follow_one_link(link)
-                new_queue.extend(next_links)
-                if feed:
-                    feeds.append((link, feed))
-                seen_links.add(link)
-
-            queue = new_queue
-
-        # Start importing at the end. If something fails, it will be easier to
-        # pick up where we left off.
-        return reversed(feeds)
-
-    def run_once(self, progress: TimestampData) -> TimestampData:
-        """
-        Import all books in a feed.
-
-        :param progress: A TimestampData object indicating the start time of the run.
-        :return: A new TimestampData object with an achievements field
-            containing details of the operation.
-        """
-        previous_import_start = self.importer.import_started_at
-        self.importer.import_started_at = utc_now()
-        try:
-            return self._run_import_once(progress)
-        finally:
-            self.importer.import_started_at = previous_import_start
-
-    def _run_import_once(self, progress: TimestampData) -> TimestampData:
-        feeds = self._get_feeds()
-        total_imported = 0
-        total_failures = 0
-        failure_summary = []
-
-        for link, feed in feeds:
-            self.log.info("Importing next feed: %s", link)
-            imported_editions, failures = self.import_one_feed(feed)
-            total_imported += len(imported_editions)
-            total_failures += len(failures)
-            for failure_id, raw_failure_details in failures.items():
-                # Failure details contain CoverageFailure objects whose
-                # exception may be a multi-line traceback. Avoid rendering the
-                # list with repr(), which turns the traceback into one long line.
-                failure_details = cast(object, raw_failure_details)
-                if isinstance(failure_details, (str, bytes)):
-                    failure_items: Iterable[object] = [failure_details]
-                else:
-                    failure_items = cast(Iterable[object], failure_details)
-                details = "\n".join(
-                    str(getattr(failure, "exception", failure))
-                    for failure in failure_items
-                )
-                failure_summary.append(
-                    f"- ISBN: {failure_id}\n" f"  Details:\n{indent(details, '    ')}"
-                )
-            self._db.commit()
-        achievements = f"Items imported: {total_imported}. Failures: {total_failures}."
-        if failure_summary:
-            achievements += "\nFailed IDs and details:\n" + "\n".join(failure_summary)
-
-        return TimestampData(achievements=achievements)

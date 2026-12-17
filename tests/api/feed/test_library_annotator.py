@@ -10,6 +10,7 @@ from lxml import etree
 
 from api.adobe_vendor_id import AuthdataUtility
 from api.circulation import BaseCirculationAPI, CirculationAPI, FulfillmentInfo
+from api.integration.license_providers.opds.v1.importer import OPDSXMLParser
 from api.integration.registry.metadata import MetadataRegistry
 from api.lanes import ContributorLane
 from api.metadata.novelist import NoveListAPI, NoveListApiSettings
@@ -39,7 +40,6 @@ from core.model import (
     RightsStatus,
     Work,
 )
-from core.opds_import import OPDSXMLParser
 from core.service.container import container_instance
 from core.util.datetime_helpers import utc_now
 from core.util.flask_util import OPDSFeedResponse

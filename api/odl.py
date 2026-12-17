@@ -32,6 +32,13 @@ from api.circulation import (
 )
 from api.circulation_exceptions import *
 from api.integration.demarque_webreader import DEMARQUE_WEBREADER_REL, DeMarqueWebReader
+from api.integration.license_providers.opds.v1.importer import (
+    BaseOPDSImporter,
+    OPDSImporter,
+    OPDSXMLParser,
+)
+from api.integration.license_providers.opds.v1.monitor import OPDSImportMonitor
+from api.integration.license_providers.opds.v1.settings import OPDSImporterSettings
 from api.lcp.hash import Hasher, HasherFactory, HashingAlgorithm
 from api.lcp.status import LoanStatus
 from api.odl_api.auth import OpdsWithOdlException
@@ -73,13 +80,6 @@ from core.model import (
 from core.model.circulationevent import CirculationEvent
 from core.model.licensing import LicenseStatus
 from core.model.patron import Patron
-from core.opds_import import (
-    BaseOPDSImporter,
-    OPDSImporter,
-    OPDSImporterSettings,
-    OPDSImportMonitor,
-    OPDSXMLParser,
-)
 from core.service.container import Services
 from core.util import base64
 from core.util.datetime_helpers import to_utc, utc_now

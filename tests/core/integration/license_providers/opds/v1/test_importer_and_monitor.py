@@ -12,6 +12,13 @@ from psycopg2.extras import NumericRange
 
 from api.circulation import CirculationAPI, FulfillmentInfo, LoanInfo
 from api.circulation_exceptions import CurrentlyAvailable, FormatNotAvailable, NotOnHold
+from api.integration.license_providers.opds.v1.api import OPDSAPI
+from api.integration.license_providers.opds.v1.importer import (
+    OPDSImporter,
+    OPDSXMLParser,
+)
+from api.integration.license_providers.opds.v1.monitor import OPDSImportMonitor
+from api.integration.license_providers.opds.v1.settings import IdentifierSource
 from api.saml.credential import SAMLCredentialManager
 from api.saml.metadata.model import (
     SAMLAttributeStatement,
@@ -41,13 +48,6 @@ from core.model import (
     Subject,
     Work,
     WorkCoverageRecord,
-)
-from core.opds_import import (
-    OPDSAPI,
-    IdentifierSource,
-    OPDSImporter,
-    OPDSImportMonitor,
-    OPDSXMLParser,
 )
 from core.saml.wayfless import SAMLWAYFlessFulfillmentError
 from core.util import first_or_default
@@ -1732,7 +1732,9 @@ class TestOPDSImportMonitor:
         )
         monitor = OPDSImportMonitor(session, collection, OPDSImporter)
 
-        with patch("core.opds_import.HTTP.get_with_timeout") as mock_get:
+        with patch(
+            "api.integration.license_providers.opds.v1.monitor.HTTP.get_with_timeout"
+        ) as mock_get:
             monitor._get("/absolute/path", {})
             assert mock_get.call_args[0] == (
                 "https://opds.import.com:9999/absolute/path",

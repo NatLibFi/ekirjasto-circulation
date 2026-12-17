@@ -4,6 +4,7 @@ import flask
 from sqlalchemy.orm import Session
 
 import api
+from api.integration.license_providers.opds.v1.api import OPDSAPI
 from core.flask_sqlalchemy_session import current_session
 from core.model import (
     Collection,
@@ -13,7 +14,6 @@ from core.model import (
     Library,
     create,
 )
-from core.opds_import import OPDSAPI
 from tests.fixtures.api_controller import (
     ControllerFixture,
     ControllerFixtureSetupOverrides,
