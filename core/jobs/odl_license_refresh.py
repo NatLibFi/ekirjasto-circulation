@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from api.odl import ODLAPI
+from api.integration.license_providers.odl.v1.api import ODLAPI
 from api.odl2 import ODL2API
 from core.model import Collection, LicensePool
 from core.model.integration import IntegrationConfiguration

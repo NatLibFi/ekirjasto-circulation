@@ -18,7 +18,9 @@ from api.integration.license_providers.opds.v2.importer import OPDS2Importer
 from api.integration.license_providers.opds.v2.monitor import OPDS2ImportMonitor
 from api.integration.license_providers.opds.v2.settings import OPDS2ImporterSettings
 from api.lcp.status import LoanStatus
-from api.odl import BaseODLAPI, BaseODLImporter, ODLLibrarySettings, ODLSettings
+from api.integration.license_providers.odl.v1.api import BaseODLAPI
+from api.integration.license_providers.odl.v1.importer import BaseODLImporter
+from api.integration.license_providers.odl.v1.settings import ODLLibrarySettings, ODLSettings
 from api.schemas.opds import opds2, rwpm
 from api.schemas.opds.odl import odl
 from api.schemas.opds.odl.license_info import LicenseInfo

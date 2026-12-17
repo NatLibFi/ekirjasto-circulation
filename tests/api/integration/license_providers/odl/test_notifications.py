@@ -5,7 +5,7 @@ import pytest
 from flask import Response
 from freezegun import freeze_time
 
-from api.odl import ODLAPI
+from api.integration.license_providers.odl.v1.api import ODLAPI
 from api.odl2 import ODL2API
 from api.problem_details import (
     INVALID_INPUT,

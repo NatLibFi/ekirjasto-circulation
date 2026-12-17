@@ -7,7 +7,7 @@ from api.monitor import (
     LoanlikeReaperMonitor,
     LoanReaper,
 )
-from api.odl import ODLAPI
+from api.integration.license_providers.odl.v1.api import ODLAPI
 from core.model import Annotation, DataSource, ExternalIntegration
 from core.util.datetime_helpers import utc_now
 from tests.fixtures.database import DatabaseTransactionFixture

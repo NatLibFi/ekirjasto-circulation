@@ -17,7 +17,7 @@ class LicenseProvidersRegistry(IntegrationRegistry["CirculationApiType"]):
         from api.bibliotheca import BibliothecaAPI
         from api.integration.license_providers.opds.v1.api import OPDSAPI
         from api.integration.license_providers.opds.v2.api import OPDS2API
-        from api.odl import ODLAPI
+        from api.integration.license_providers.odl.v1.api import ODLAPI
         from api.odl2 import ODL2API
         from api.opds_for_distributors import OPDSForDistributorsAPI
         from api.overdrive import OverdriveAPI

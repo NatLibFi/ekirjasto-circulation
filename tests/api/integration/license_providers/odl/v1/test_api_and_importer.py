@@ -34,9 +34,16 @@ from api.circulation_exceptions import (
     NotOnHold,
 )
 from api.integration.demarque_webreader import DEMARQUE_WEBREADER_REL
+from api.integration.license_providers.odl.errors import OpdsWithOdlException
+from api.integration.license_providers.odl.v1.api import (
+    LicenseRefreshResult,
+    ODLAPI,
+)
+from api.integration.license_providers.odl.v1.importer import (
+    BaseODLImporter,
+    ODLImporter,
+)
 from api.lcp.status import LoanStatus
-from api.odl import ODLAPI, BaseODLImporter, LicenseRefreshResult, ODLImporter
-from api.odl_api.auth import OpdsWithOdlException
 from core.metadata_layer import LicenseData
 from core.model.collection import Collection
 from core.model.constants import MediaTypes
