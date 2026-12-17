@@ -42,6 +42,7 @@ from api.circulation_exceptions import (
 )
 from api.integration.demarque_webreader import DEMARQUE_WEBREADER_REL, DeMarqueWebReader
 from api.integration.license_providers.odl.errors import OpdsWithOdlException
+from api.integration.license_providers.odl.license_info import ODLLicenseInfoMixin
 from api.integration.license_providers.odl.v1.settings import (
     LibrarySettingsType,
     ODLLibrarySettings,
@@ -622,12 +623,8 @@ class BaseODLAPI(
         elif drm_scheme == DeliveryMechanism.FEEDBOOKS_AUDIOBOOK_DRM:
             # For DeMarque audiobook content using "FEEDBOOKS_AUDIOBOOK_DRM", the link
             # we are looking for is stored in the 'manifest' rel.
-            from api.integration.license_providers.odl.v1.importer import (
-                BaseODLImporter,
-            )
-
             fulfill_link = loan_status.links.get(
-                rel="manifest", type=BaseODLImporter.FEEDBOOKS_AUDIO
+                rel="manifest", type=ODLLicenseInfoMixin.FEEDBOOKS_AUDIO
             )
             fulfill_cls = partial(FetchFulfillment, allowed_response_codes=["2xx"])
         elif (
@@ -694,11 +691,7 @@ class BaseODLAPI(
         """Fetch one license's current data. Errors are handled by the caller."""
         if not license.status_url:
             return None
-        from api.integration.license_providers.odl.v1.importer import (
-            BaseODLImporter,
-        )
-
-        return BaseODLImporter.fetch_and_parse_license_data(
+        return ODLLicenseInfoMixin.fetch_and_parse_license_data(
             license.status_url,
             license.checkout_url,
             license.identifier,

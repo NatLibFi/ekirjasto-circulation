@@ -5,7 +5,10 @@ from api.integration.license_providers.opds.v2.importer import OPDS2Importer
 from api.integration.license_providers.odl.v2.importer import ODL2Importer
 from core.model.configuration import ExternalIntegration
 from core.model.datasource import DataSource
-from core.opds_schema import ODL2SchemaValidation, OPDS2SchemaValidation
+from api.integration.license_providers.schema_validation import (
+    ODL2SchemaValidation,
+    OPDS2SchemaValidation,
+)
 from tests.fixtures.database import DatabaseTransactionFixture
 from tests.fixtures.files import OPDS2FilesFixture, OPDS2WithODLFilesFixture
 

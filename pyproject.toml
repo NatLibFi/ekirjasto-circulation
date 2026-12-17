@@ -97,7 +97,7 @@ module = [
     "core.model.hassessioncache",
     "core.model.integration",
     "core.model.library",
-    "core.opds_schema",
+    "api.integration.license_providers.schema_validation",
     "core.selftest",
     "core.service.*",
     "core.settings.*",
