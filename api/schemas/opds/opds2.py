@@ -15,13 +15,13 @@ from pydantic import (
     model_validator,
 )
 
-from api.opds import rwpm
-from api.opds.base import BaseOpdsModel
-from api.opds.palace import PalacePublicationMetadata
-from api.opds.types.currency import CurrencyCode
-from api.opds.types.language import LanguageMap
-from api.opds.types.link import CompactCollection, LinkT
-from api.opds.util import StrOrTuple, obj_or_tuple_to_tuple
+from api.schemas.opds import rwpm
+from api.schemas.opds.base import BaseOpdsModel
+from api.schemas.opds.palace import PalacePublicationMetadata
+from api.schemas.opds.types.currency import CurrencyCode
+from api.schemas.opds.types.language import LanguageMap
+from api.schemas.opds.types.link import CompactCollection, LinkT
+from api.schemas.opds.util import StrOrTuple, obj_or_tuple_to_tuple
 
 
 def validate_self_link(value: CompactCollection[LinkT]) -> CompactCollection[LinkT]:

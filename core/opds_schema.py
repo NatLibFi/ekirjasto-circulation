@@ -5,8 +5,8 @@ from pydantic import ValidationError
 from requests import Response
 
 from api.odl2 import ODL2ImportMonitor
-from api.opds.odl.odl import Feed
-from api.opds.opds2 import BasePublicationFeed, PublicationFeed
+from api.schemas.opds.odl.odl import Feed
+from api.schemas.opds.opds2 import BasePublicationFeed, PublicationFeed
 from core.coverage import CoverageFailure
 from core.model.edition import Edition
 from core.opds2_import import OPDS2ImportMonitor

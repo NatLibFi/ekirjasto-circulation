@@ -7,8 +7,8 @@ from pydantic import (
     field_validator,
 )
 
-from api.opds.base import BaseOpdsModel
-from api.opds.types.link import BaseLink, CompactCollection
+from api.schemas.opds.base import BaseOpdsModel
+from api.schemas.opds.types.link import BaseLink, CompactCollection
 from core.exceptions import PalaceValueError
 
 

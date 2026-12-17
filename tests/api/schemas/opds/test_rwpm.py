@@ -3,7 +3,7 @@ import logging
 
 import pytest
 
-from api.opds.rwpm import BelongsTo, Metadata, PresentationProperties
+from api.schemas.opds.rwpm import BelongsTo, Metadata, PresentationProperties
 
 
 def test_publication_metadata_accepts_and_normalizes_new_fields():

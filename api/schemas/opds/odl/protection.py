@@ -3,8 +3,8 @@ from functools import cached_property
 
 from pydantic import Field
 
-from api.opds.base import BaseOpdsModel
-from api.opds.util import StrOrTuple, obj_or_tuple_to_tuple
+from api.schemas.opds.base import BaseOpdsModel
+from api.schemas.opds.util import StrOrTuple, obj_or_tuple_to_tuple
 
 
 class Protection(BaseOpdsModel):

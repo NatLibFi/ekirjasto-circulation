@@ -9,7 +9,7 @@ from requests import Response
 
 from api.circulation import CirculationAPI, FulfillmentInfo
 from api.circulation_exceptions import CannotFulfill
-from api.opds import rwpm
+from api.schemas.opds import rwpm
 from core.model import (
     Contribution,
     Contributor,

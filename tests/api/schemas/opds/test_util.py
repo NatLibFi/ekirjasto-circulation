@@ -3,8 +3,8 @@ import json
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from api.opds.base import BaseOpdsModel
-from api.opds.util import StrModelOrTuple, StrOrModel, StrOrTuple, obj_or_tuple_to_tuple
+from api.schemas.opds.base import BaseOpdsModel
+from api.schemas.opds.util import StrModelOrTuple, StrOrModel, StrOrTuple, obj_or_tuple_to_tuple
 
 
 def test_obj_or_sequence_to_sequence():

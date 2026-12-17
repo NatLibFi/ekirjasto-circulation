@@ -1,6 +1,6 @@
 import pytest
 
-from api.opds.accessibility import (
+from api.schemas.opds.accessibility import (
     AccessibilityFeature,
     AccessMode,
     AccessModeSufficient,

@@ -2,7 +2,7 @@ from typing import Any
 
 from flask_babel import gettext as _
 
-from api.opds.accessibility import (
+from api.schemas.opds.accessibility import (
     AccessibilityFeature,
     AccessMode,
     AccessModeSufficient,

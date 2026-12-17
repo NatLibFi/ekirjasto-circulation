@@ -1,7 +1,7 @@
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from api.opds.types.currency import CurrencyCode
+from api.schemas.opds.types.currency import CurrencyCode
 
 
 class TestCurrency:

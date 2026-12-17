@@ -35,11 +35,11 @@ from api.integration.demarque_webreader import DEMARQUE_WEBREADER_REL, DeMarqueW
 from api.lcp.hash import Hasher, HasherFactory, HashingAlgorithm
 from api.lcp.status import LoanStatus
 from api.odl_api.auth import OpdsWithOdlException
-from api.opds import opds2
-from api.opds.odl import odl
-from api.opds.odl.license_info import LicenseInfo
-from api.opds.odl.odl import Opds2OrOpds2WithOdlPublication
-from api.opds.types.link import BaseLink
+from api.schemas.opds import opds2
+from api.schemas.opds.odl import odl
+from api.schemas.opds.odl.license_info import LicenseInfo
+from api.schemas.opds.odl.odl import Opds2OrOpds2WithOdlPublication
+from api.schemas.opds.types.link import BaseLink
 from core.coverage import CoverageFailure
 from core.integration.settings import (
     ConfigurationFormItem,

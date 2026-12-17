@@ -2,7 +2,7 @@ from enum import Enum
 
 from pydantic import Field, field_validator
 
-from api.opds.base import BaseOpdsModel
+from api.schemas.opds.base import BaseOpdsModel
 from core.util.log import LoggerMixin
 
 

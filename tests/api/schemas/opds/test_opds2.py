@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from api.opds.opds2 import Publication, PublicationFeed, PublicationFeedNoValidation
+from api.schemas.opds.opds2 import Publication, PublicationFeed, PublicationFeedNoValidation
 from tests.fixtures.files import OPDS2FilesFixture
 
 

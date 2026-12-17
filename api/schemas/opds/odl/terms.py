@@ -3,7 +3,7 @@ from functools import cached_property
 
 from pydantic import AwareDatetime, NonNegativeInt
 
-from api.opds.base import BaseOpdsModel
+from api.schemas.opds.base import BaseOpdsModel
 
 
 class Terms(BaseOpdsModel):

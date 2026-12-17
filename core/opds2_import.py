@@ -14,9 +14,9 @@ from uritemplate import URITemplate
 
 from api.circulation import Fulfillment, FulfillmentInfo
 from api.circulation_exceptions import CannotFulfill
-from api.opds import opds2, rwpm
-from api.opds.opds2 import AcquisitionObject
-from api.opds.types.link import CompactCollection
+from api.schemas.opds import opds2, rwpm
+from api.schemas.opds.opds2 import AcquisitionObject
+from api.schemas.opds.types.link import CompactCollection
 from core.coverage import CoverageFailure
 from core.integration.settings import (
     ConfigurationFormItem,

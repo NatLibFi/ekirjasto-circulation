@@ -16,9 +16,9 @@ from api.circulation import HoldInfo, LoanInfo
 from api.circulation_exceptions import PatronHoldLimitReached, PatronLoanLimitReached
 from api.lcp.status import LoanStatus
 from api.odl import BaseODLAPI, BaseODLImporter, ODLLibrarySettings, ODLSettings
-from api.opds import opds2, rwpm
-from api.opds.odl import odl
-from api.opds.odl.license_info import LicenseInfo
+from api.schemas.opds import opds2, rwpm
+from api.schemas.opds.odl import odl
+from api.schemas.opds.odl.license_info import LicenseInfo
 from core.integration.settings import (
     ConfigurationFormItem,
     ConfigurationFormItemType,

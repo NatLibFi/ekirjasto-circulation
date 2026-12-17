@@ -1,9 +1,9 @@
 import pytest
 from pydantic import ValidationError
 
-from api.opds import opds2
-from api.opds.accessibility import Accessibility
-from api.opds.odl.odl import Feed, Publication, _get_publication_type
+from api.schemas.opds import opds2
+from api.schemas.opds.accessibility import Accessibility
+from api.schemas.opds.odl.odl import Feed, Publication, _get_publication_type
 from tests.fixtures.files import OPDS2FilesFixture, OPDS2WithODLFilesFixture
 
 

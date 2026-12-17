@@ -1,6 +1,6 @@
 import pytest
 
-from api.opds.odl.license_info import LicenseInfo
+from api.schemas.opds.odl.license_info import LicenseInfo
 from tests.fixtures.files import OPDS2WithODLFilesFixture
 
 
