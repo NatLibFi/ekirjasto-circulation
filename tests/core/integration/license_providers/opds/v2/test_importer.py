@@ -9,6 +9,8 @@ from requests import Response
 
 from api.circulation import CirculationAPI, FulfillmentInfo
 from api.circulation_exceptions import CannotFulfill
+from api.integration.license_providers.opds.v2.api import OPDS2API
+from api.integration.license_providers.opds.v2.importer import OPDS2Importer
 from api.schemas.opds import rwpm
 from core.model import (
     Contribution,
@@ -27,7 +29,6 @@ from core.model import (
 )
 from core.model.collection import Collection
 from core.model.constants import IdentifierType
-from core.opds2_import import OPDS2API, OPDS2Importer
 from core.util.datetime_helpers import utc_now
 from tests.fixtures.database import DatabaseTransactionFixture
 from tests.fixtures.files import OPDS2FilesFixture
@@ -956,7 +957,7 @@ class Opds2ApiFixture:
 def opds2_api_fixture(
     db: DatabaseTransactionFixture,
 ) -> Generator[Opds2ApiFixture, None, None]:
-    with patch("core.opds2_import.HTTP") as mock_http:
+    with patch("api.integration.license_providers.opds.v2.api.HTTP") as mock_http:
         fixture = Opds2ApiFixture(db, mock_http)
         yield fixture
 

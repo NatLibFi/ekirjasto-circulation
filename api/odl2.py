@@ -14,6 +14,9 @@ from sqlalchemy.sql.expression import and_, or_
 
 from api.circulation import HoldInfo, LoanInfo
 from api.circulation_exceptions import PatronHoldLimitReached, PatronLoanLimitReached
+from api.integration.license_providers.opds.v2.importer import OPDS2Importer
+from api.integration.license_providers.opds.v2.monitor import OPDS2ImportMonitor
+from api.integration.license_providers.opds.v2.settings import OPDS2ImporterSettings
 from api.lcp.status import LoanStatus
 from api.odl import BaseODLAPI, BaseODLImporter, ODLLibrarySettings, ODLSettings
 from api.schemas.opds import opds2, rwpm
@@ -31,7 +34,6 @@ from core.model.constants import MediaTypes
 from core.model.licensing import DeliveryMechanism, License, LicenseStatus
 from core.model.patron import Hold, Patron
 from core.monitor import CollectionMonitor
-from core.opds2_import import OPDS2Importer, OPDS2ImporterSettings, OPDS2ImportMonitor
 from core.util.datetime_helpers import utc_now
 from core.util.http import HTTP
 
