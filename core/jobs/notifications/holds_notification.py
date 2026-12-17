@@ -7,7 +7,7 @@ from sqlalchemy import and_, exists, func, or_
 from sqlalchemy.orm import joinedload
 
 from api.integration.license_providers.odl.v1.api import ODLAPI, BaseODLAPI
-from api.odl2 import ODL2API
+from api.integration.license_providers.odl.v2.api import ODL2API
 from core.config import Configuration, ConfigurationConstants
 from core.model import Base
 from core.model.configuration import ConfigurationSetting

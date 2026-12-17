@@ -10,7 +10,8 @@ from jinja2 import Template
 from requests import Response
 
 from api.integration.license_providers.odl.v1.importer import BaseODLImporter, ODLImporter
-from api.odl2 import ODL2API, ODL2Importer
+from api.integration.license_providers.odl.v2.api import ODL2API
+from api.integration.license_providers.odl.v2.importer import ODL2Importer
 from core.coverage import CoverageFailure
 from core.metadata_layer import LicenseData
 from core.model import Edition, LicensePool, Work

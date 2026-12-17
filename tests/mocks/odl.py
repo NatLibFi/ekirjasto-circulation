@@ -2,7 +2,7 @@ from sqlalchemy.orm import Session
 
 from api.integration.demarque_webreader import DeMarqueWebReader
 from api.integration.license_providers.odl.v1.api import ODLAPI
-from api.odl2 import ODL2API
+from api.integration.license_providers.odl.v2.api import ODL2API
 from core.model.collection import Collection
 from tests.api.mockapi.mock import MockHTTPClient
 

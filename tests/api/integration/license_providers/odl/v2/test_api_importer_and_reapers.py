@@ -8,7 +8,8 @@ import pytest
 from freezegun import freeze_time
 
 from api.circulation_exceptions import PatronHoldLimitReached, PatronLoanLimitReached
-from api.odl2 import ODL2HoldQueueReaper, ODL2HoldReaper, ODL2Importer, ODL2LoanReaper
+from api.integration.license_providers.odl.v2.reaper import ODL2HoldQueueReaper, ODL2HoldReaper, ODL2LoanReaper
+from api.integration.license_providers.odl.v2.importer import ODL2Importer
 from core.coverage import CoverageFailure
 from core.integration.base import integration_settings_load
 from core.model import (

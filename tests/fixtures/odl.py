@@ -16,7 +16,7 @@ from api.integration.demarque_webreader import DeMarqueWebReader
 from api.lcp.license import LicenseDocument
 from api.lcp.status import LoanStatus
 from api.integration.license_providers.odl.v1.api import ODLAPI, BaseODLAPI
-from api.odl2 import ODL2API
+from api.integration.license_providers.odl.v2.api import ODL2API
 from core.model.collection import Collection
 from core.model.configuration import ExternalIntegration
 from core.model.library import Library

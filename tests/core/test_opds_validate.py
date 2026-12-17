@@ -2,7 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from api.integration.license_providers.opds.v2.importer import OPDS2Importer
-from api.odl2 import ODL2Importer
+from api.integration.license_providers.odl.v2.importer import ODL2Importer
 from core.model.configuration import ExternalIntegration
 from core.model.datasource import DataSource
 from core.opds_schema import ODL2SchemaValidation, OPDS2SchemaValidation
