@@ -7,6 +7,8 @@ from api.integration.license_providers.odl.v1.settings import (
 )
 from core.model import ExternalIntegration
 
+__all__ = ["ODLAPI", "BaseODLAPI"]
+
 
 class ODLAPI(
     BaseODLAPI[ODLSettings, ODLLibrarySettings],

@@ -17,7 +17,6 @@ from uritemplate import URITemplate
 
 from api.circulation import (
     BaseCirculationAPI,
-    BaseCirculationApiSettings,
     EllibsStreamingFulfillment,
     FetchFulfillment,
     Fulfillment,
@@ -50,6 +49,7 @@ from api.integration.lcp.credential import (
 from api.integration.lcp.hash import Hasher, HasherFactory
 from api.integration.lcp.status import LoanStatus
 from api.integration.license_providers.odl.errors import OpdsWithOdlException
+from api.integration.license_providers.odl.v1.settings import ODLSettings
 from api.integration.license_providers.odl.license_info import ODLLicenseInfoMixin
 from api.integration.license_providers.schemas.opds.types.link import BaseLink
 from core.integration.settings import BaseSettings
@@ -77,7 +77,7 @@ from core.util.http import HTTP, BadResponseException, RemoteIntegrationExceptio
 from core.util.log import LoggerMixin
 
 SettingsType = TypeVar(
-    "SettingsType", bound=BaseCirculationApiSettings, covariant=True
+    "SettingsType", bound=ODLSettings, covariant=True
 )
 LibrarySettingsType = TypeVar(
     "LibrarySettingsType", bound=BaseSettings, covariant=True

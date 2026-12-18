@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from api.integration.license_providers.opds.v1.importer import BaseOPDSImporter
 from api.integration.license_providers.opds.v2.settings import OPDS2ImporterSettings
+from api.integration.license_providers.schemas.opds.accessibility import Accessibility
 from api.integration.license_providers.schemas.opds import opds2, rwpm
 from api.integration.license_providers.schemas.opds.opds2 import AcquisitionObject
 from api.integration.license_providers.schemas.opds.types.link import CompactCollection
@@ -484,9 +485,9 @@ class OPDS2Importer(BaseOPDSImporter[OPDS2ImporterSettings]):
         return self.parse_identifier(publication.metadata.identifier)
 
     def _extract_accessibility(
-        self, accessibility_data: rwpm.Accessibility | None
+        self, accessibility_data: Accessibility | list[Any] | None
     ) -> AccessibilityData | None:
-        if accessibility_data:
+        if isinstance(accessibility_data, Accessibility):
             # conforms_to contains strings (URLs), not enums, so handle separately
             conforms_to = None
             if accessibility_data.conforms_to:
@@ -619,7 +620,7 @@ class OPDS2Importer(BaseOPDSImporter[OPDS2ImporterSettings]):
         # Audiobook duration
         duration = publication.metadata.duration
 
-        accessibility = self._extract_accessibility(publication.metadata.accessibility)  # type: ignore[arg-type]
+        accessibility = self._extract_accessibility(publication.metadata.accessibility)
 
         # Not all parsers support time_tracking
         time_tracking = getattr(publication.metadata, "time_tracking", False)

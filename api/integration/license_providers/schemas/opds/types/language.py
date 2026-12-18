@@ -36,7 +36,7 @@ class LanguageCode(str):
         if language is None:
             raise ValueError(f"Invalid language code '{language_code}'")
 
-        return language.alpha_3
+        return cast(str, language.alpha_3)
 
     @classmethod
     def __get_pydantic_core_schema__(

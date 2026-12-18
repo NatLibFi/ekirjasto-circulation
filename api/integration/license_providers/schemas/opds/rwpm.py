@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from datetime import date, datetime
 from enum import Enum
 from functools import cached_property
-from typing import Literal, TypeVar
+from typing import Any, Literal, TypeVar
 
 from pydantic import (
     AwareDatetime,
@@ -55,7 +55,7 @@ class PresentationProperties(BaseOpdsModel, LoggerMixin):
 
     @field_validator("layout", mode="before")
     @classmethod
-    def validate_layout(cls, value):
+    def validate_layout(cls: Any, value: Any) -> Any:
         if isinstance(value, str) and value in {"fixed", "reflowable", "scrolled"}:
             return value
         cls.logger().error("Invalid layout value: %r", value)
@@ -157,7 +157,7 @@ class Named(BaseOpdsModel, LoggerMixin):
 
     # E-kirjasto specific validation
     @field_validator("name", mode="before")
-    def validate_name(cls, value):
+    def validate_name(cls: Any, value: Any) -> Any:
         if value is None or value == "":
             cls.logger().info("Name is missing or empty, defaulting to '[Unknown]'")
             return "[Unknown]"
@@ -248,14 +248,14 @@ class BelongsTo(BaseOpdsModel, LoggerMixin):
 
     @field_validator("collection", mode="before")
     @classmethod
-    def validate_collection(cls, value):
+    def validate_collection(cls: Any, value: Any) -> Any:
         if value is None or isinstance(value, str):
             return value
         return None
 
     @field_validator("series_data", mode="before")
     @classmethod
-    def validate_series(cls, value):
+    def validate_series(cls: Any, value: Any) -> Any:
         """Drop invalid series entries while normalizing input for Pydantic."""
         if value is None:
             return value
@@ -330,7 +330,7 @@ class Metadata(BaseOpdsModel, LoggerMixin):
     original_published: date | None = None
 
     @field_validator("published", "original_published", mode="before")
-    def check_year(cls, value):
+    def check_year(cls: Any, value: Any) -> Any:
         """
         Format a year into a datetime object.
         """
@@ -442,7 +442,7 @@ class Metadata(BaseOpdsModel, LoggerMixin):
 
     @field_validator("duration", "file_size", mode="before")
     @classmethod
-    def validate_duration(cls, value, info: ValidationInfo):
+    def validate_duration(cls: Any, value: Any, info: ValidationInfo) -> Any:
         """Validate that numeric metadata is a non-negative float."""
         field_name = info.field_name
         if value is None:
@@ -459,7 +459,7 @@ class Metadata(BaseOpdsModel, LoggerMixin):
 
     @field_validator("number_of_pages", mode="before")
     @classmethod
-    def validate_number_of_pages(cls, value):
+    def validate_number_of_pages(cls: Any, value: Any) -> Any:
         """Normalize the number_of_pages value to an integer."""
         if isinstance(value, int):
             return value
@@ -476,7 +476,7 @@ class Metadata(BaseOpdsModel, LoggerMixin):
 
     @field_validator("abridged", mode="before")
     @classmethod
-    def validate_abridged(cls, value):
+    def validate_abridged(cls: Any, value: Any) -> Any:
         """Normalize the abridged value to a boolean."""
         if isinstance(value, bool):
             return value
@@ -492,7 +492,7 @@ class Metadata(BaseOpdsModel, LoggerMixin):
 
     @field_validator("layout", mode="before")
     @classmethod
-    def validate_layout_value(cls, value):
+    def validate_layout_value(cls: Any, value: Any) -> Any:
         if value is None or (
             isinstance(value, str) and value in {"fixed", "reflowable", "scrolled"}
         ):
@@ -502,7 +502,7 @@ class Metadata(BaseOpdsModel, LoggerMixin):
 
     @field_validator("belongs_to", mode="before")
     @classmethod
-    def validate_belongs_to(cls, value):
+    def validate_belongs_to(cls: Any, value: Any) -> Any:
         """Normalize the belongs_to value to a dictionary."""
         if isinstance(value, dict):
             return value
@@ -513,7 +513,7 @@ class Metadata(BaseOpdsModel, LoggerMixin):
 
     @field_validator("presentation", mode="before")
     @classmethod
-    def validate_presentation(cls, value):
+    def validate_presentation(cls: Any, value: Any) -> Any:
         """Normalize the presentation value to a dictionary."""
         if isinstance(value, dict):
             return value
@@ -521,10 +521,10 @@ class Metadata(BaseOpdsModel, LoggerMixin):
         return None
 
     # Ellibs provides an empty list if there's no data available.
-    accessibility: Accessibility | list | None = None
+    accessibility: Accessibility | list[Any] | None = None
 
     @field_validator("accessibility", mode="before")
-    def check_accessibility_type(cls, value):
+    def check_accessibility_type(cls: Any, value: Any) -> Any:
         if isinstance(value, dict):
             return Accessibility(**value)
         cls.logger().error("Invalid accessibility value: %r", value)
@@ -533,7 +533,7 @@ class Metadata(BaseOpdsModel, LoggerMixin):
     award: list[str] | str | None = None
 
     @field_validator("award", mode="before")
-    def check_award_type(cls, value):
+    def check_award_type(cls: Any, value: Any) -> Any:
         """Normalize the award value to a list of strings."""
         if isinstance(value, list) and all(isinstance(item, str) for item in value):
             return value

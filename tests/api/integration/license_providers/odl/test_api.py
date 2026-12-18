@@ -23,7 +23,7 @@ from api.integration.lcp.status import LoanStatus
 from core.metadata_layer import LicenseData
 from core.model.collection import Collection
 from core.model.constants import MediaTypes
-from core.model.licensing import DeliveryMechanism, LicensePoolDeliveryMechanism, LicenseStatus
+from core.model.licensing import DeliveryMechanism, LicensePool, LicensePoolDeliveryMechanism, LicenseStatus
 from core.model.patron import Hold, Loan
 from core.util.datetime_helpers import datetime_utc, utc_now
 from core.util.http import BadResponseException, RemoteIntegrationException

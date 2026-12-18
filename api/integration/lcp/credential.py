@@ -29,8 +29,8 @@ class LCPHashedPassphrase:
             )
         self.hashed = text
 
-    def __eq__(self, other):
-        return self.hashed == other.hashed
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, LCPHashedPassphrase) and self.hashed == other.hashed
 
 
 class LCPUnhashedPassphrase:
@@ -45,8 +45,8 @@ class LCPUnhashedPassphrase:
             )
         self.text = text
 
-    def __eq__(self, other):
-        return self.text == other.text
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, LCPUnhashedPassphrase) and self.text == other.text
 
     def hash(self, hasher: Hasher) -> LCPHashedPassphrase:
         hashed_passphrase = hasher.hash(self.text)
@@ -56,7 +56,7 @@ class LCPUnhashedPassphrase:
 class LCPCredentialFactory:
     """Generates patron's credentials used by the LCP License Server"""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initializes a new instance of LCPCredentialFactory class"""
         self._logger = logging.getLogger(__name__)
 
@@ -122,7 +122,7 @@ class LCPCredentialFactory:
             commit=True,
         )
 
-        return patron_id
+        return str(patron_id)
 
     def get_patron_passphrase(
         self, db: Session, patron: Patron
