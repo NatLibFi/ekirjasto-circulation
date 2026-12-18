@@ -266,7 +266,7 @@ class TestBaseSettings:
     def test_logger(self) -> None:
         log = MockSettings.logger()
         assert isinstance(log, logging.Logger)
-        assert log.name == "test_settings.MockSettings"
+        assert log.name == f"{MockSettings.__module__}.MockSettings"
 
     def test_configuration_form(
         self, base_settings_fixture: BaseSettingsFixture
