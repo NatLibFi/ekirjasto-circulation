@@ -10,6 +10,7 @@ from lxml import etree
 
 from api.adobe_vendor_id import AuthdataUtility
 from api.circulation import BaseCirculationAPI, CirculationAPI, FulfillmentInfo
+from api.integration.lcp.credential import LCPCredentialFactory, LCPHashedPassphrase
 from api.integration.license_providers.opds.v1.importer import OPDSXMLParser
 from api.integration.registry.metadata import MetadataRegistry
 from api.lanes import ContributorLane
@@ -28,7 +29,6 @@ from core.feed.types import FeedData, WorkEntry
 from core.feed.util import strftime
 from core.integration.goals import Goals
 from core.lane import Facets, FacetsWithEntryPoint, Pagination
-from api.integration.lcp.credential import LCPCredentialFactory, LCPHashedPassphrase
 from core.model import (
     CirculationEvent,
     Contributor,

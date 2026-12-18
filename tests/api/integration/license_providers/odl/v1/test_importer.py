@@ -3,14 +3,21 @@ from __future__ import annotations
 import datetime
 import json
 from typing import Any
+
 import dateutil
 import pytest
 from freezegun import freeze_time
+
 from api.integration.license_providers.odl.v1.importer import ODLImporter
 from core.model.edition import Edition
 from core.model.licensing import DeliveryMechanism, LicenseStatus, RightsStatus
 from core.model.resource import Representation
-from tests.fixtures.api_odl import LicenseHelper, LicenseInfoHelper, MockGet, OdlImportTemplatedFixture
+from tests.fixtures.api_odl import (
+    LicenseHelper,
+    LicenseInfoHelper,
+    MockGet,
+    OdlImportTemplatedFixture,
+)
 from tests.fixtures.odl import ODLTestFixture
 
 
@@ -345,5 +352,3 @@ class TestODLImporter:
         assert None == license2.expires
         assert 52 == license2.checkouts_left
         assert 1 == license2.checkouts_available
-
-

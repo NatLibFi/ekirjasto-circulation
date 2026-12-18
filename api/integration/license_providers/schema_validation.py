@@ -4,10 +4,13 @@ from typing import Any
 from pydantic import ValidationError
 from requests import Response
 
-from api.integration.license_providers.opds.v2.monitor import OPDS2ImportMonitor
 from api.integration.license_providers.odl.v2.monitor import ODL2ImportMonitor
+from api.integration.license_providers.opds.v2.monitor import OPDS2ImportMonitor
 from api.integration.license_providers.schemas.opds.odl.odl import Feed
-from api.integration.license_providers.schemas.opds.opds2 import BasePublicationFeed, PublicationFeed
+from api.integration.license_providers.schemas.opds.opds2 import (
+    BasePublicationFeed,
+    PublicationFeed,
+)
 from core.coverage import CoverageFailure
 from core.model.edition import Edition
 from core.util.log import LoggerMixin

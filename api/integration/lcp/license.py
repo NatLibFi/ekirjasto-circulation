@@ -8,7 +8,10 @@ from pydantic import (
 )
 
 from api.integration.license_providers.schemas.opds.base import BaseOpdsModel
-from api.integration.license_providers.schemas.opds.types.link import BaseLink, CompactCollection
+from api.integration.license_providers.schemas.opds.types.link import (
+    BaseLink,
+    CompactCollection,
+)
 from core.exceptions import PalaceValueError
 
 

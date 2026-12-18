@@ -10,20 +10,19 @@ from lxml.etree import Element
 from pydantic import TypeAdapter
 from requests import Response
 
+from api.integration.license_providers.odl.license_info import ODLLicenseInfoMixin
+from api.integration.license_providers.odl.v1.api import ODLAPI
+from api.integration.license_providers.odl.v1.settings import ODLSettings, SettingsType
 from api.integration.license_providers.opds.v1.importer import (
     BaseOPDSImporter,
     OPDSImporter,
     OPDSXMLParser,
 )
-from api.integration.license_providers.odl.v1.api import ODLAPI
-from api.integration.license_providers.odl.license_info import ODLLicenseInfoMixin
-from api.integration.license_providers.odl.v1.settings import (
-    ODLSettings,
-    SettingsType,
-)
 from api.integration.license_providers.schemas.opds import opds2
 from api.integration.license_providers.schemas.opds.odl import odl
-from api.integration.license_providers.schemas.opds.odl.odl import Opds2OrOpds2WithOdlPublication
+from api.integration.license_providers.schemas.opds.odl.odl import (
+    Opds2OrOpds2WithOdlPublication,
+)
 from core.coverage import CoverageFailure
 from core.metadata_layer import CirculationData, FormatData, LicenseData, Metadata
 from core.model import (
@@ -39,6 +38,7 @@ from core.model import (
 from core.model.licensing import LicenseStatus
 from core.util.datetime_helpers import to_utc, utc_now
 from core.util.http import HTTP
+
 
 class ODLXMLParser(OPDSXMLParser):
     NAMESPACES = dict(OPDSXMLParser.NAMESPACES, odl="http://opds-spec.org/odl")
@@ -129,6 +129,7 @@ class BaseODLImporter(ODLLicenseInfoMixin, BaseOPDSImporter[SettingsType], ABC):
         publication: dict[str, Any],
     ) -> opds2.Publication | odl.Publication:
         return self._publication_type_adapter.validate_python(publication)
+
 
 class ODLImporter(OPDSImporter, BaseODLImporter[ODLSettings]):
     """Import information and formats from an ODL feed.

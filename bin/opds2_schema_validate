@@ -9,8 +9,8 @@ package_dir = os.path.join(bin_dir, "..")
 sys.path.append(os.path.abspath(package_dir))
 
 from api.integration.license_providers.opds.v2.importer import OPDS2Importer
-from core.model.configuration import ExternalIntegration
 from api.integration.license_providers.schema_validation import OPDS2SchemaValidation
+from core.model.configuration import ExternalIntegration
 from core.scripts import OPDSImportScript
 
 import_script = OPDSImportScript(

@@ -4,7 +4,10 @@ from functools import cached_property
 from pydantic import AwareDatetime, Field
 
 from api.integration.license_providers.schemas.opds.base import BaseOpdsModel
-from api.integration.license_providers.schemas.opds.types.link import BaseLink, CompactCollection
+from api.integration.license_providers.schemas.opds.types.link import (
+    BaseLink,
+    CompactCollection,
+)
 
 
 class LinkProperties(BaseOpdsModel):

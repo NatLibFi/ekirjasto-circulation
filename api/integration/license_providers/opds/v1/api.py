@@ -12,11 +12,7 @@ from api.circulation import (
     HoldInfo,
     LoanInfo,
 )
-from api.circulation_exceptions import (
-    CurrentlyAvailable,
-    FormatNotAvailable,
-    NotOnHold,
-)
+from api.circulation_exceptions import CurrentlyAvailable, FormatNotAvailable, NotOnHold
 from api.integration.license_providers.opds.v1.settings import (
     OPDSImporterLibrarySettings,
     OPDSImporterSettings,

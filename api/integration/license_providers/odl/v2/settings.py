@@ -3,9 +3,13 @@ from __future__ import annotations
 from flask_babel import lazy_gettext as _
 from pydantic import PositiveInt
 
-from api.integration.license_providers.opds.v2.settings import OPDS2ImporterSettings
 from api.integration.license_providers.odl.v1.settings import ODLSettings
-from core.integration.settings import ConfigurationFormItem, ConfigurationFormItemType, FormField
+from api.integration.license_providers.opds.v2.settings import OPDS2ImporterSettings
+from core.integration.settings import (
+    ConfigurationFormItem,
+    ConfigurationFormItemType,
+    FormField,
+)
 
 
 class ODL2Settings(ODLSettings, OPDS2ImporterSettings):

@@ -11,7 +11,10 @@ from api.integration.license_providers.schemas.opds.odl.license_info import Lice
 from api.integration.license_providers.schemas.opds.odl.protection import Protection
 from api.integration.license_providers.schemas.opds.odl.terms import Terms
 from api.integration.license_providers.schemas.opds.types.link import CompactCollection
-from api.integration.license_providers.schemas.opds.util import StrOrTuple, obj_or_tuple_to_tuple
+from api.integration.license_providers.schemas.opds.util import (
+    StrOrTuple,
+    obj_or_tuple_to_tuple,
+)
 
 
 class LicenseOrder(BaseOpdsModel):

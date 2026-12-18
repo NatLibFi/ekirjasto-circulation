@@ -1,4 +1,4 @@
-from api.integration.license_providers.opds.v1.api import BaseOPDSAPI, OPDSAPI
+from api.integration.license_providers.opds.v1.api import OPDSAPI, BaseOPDSAPI
 from api.integration.license_providers.opds.v1.importer import (
     BaseOPDSImporter,
     OPDSImporter,

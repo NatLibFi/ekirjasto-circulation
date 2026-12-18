@@ -7,7 +7,10 @@ from api.integration.license_providers.schemas.opds.base import BaseOpdsModel
 from api.integration.license_providers.schemas.opds.odl.protection import Protection
 from api.integration.license_providers.schemas.opds.odl.terms import Terms
 from api.integration.license_providers.schemas.opds.opds2 import Price
-from api.integration.license_providers.schemas.opds.util import StrOrTuple, obj_or_tuple_to_tuple
+from api.integration.license_providers.schemas.opds.util import (
+    StrOrTuple,
+    obj_or_tuple_to_tuple,
+)
 from core.model.licensing import LicenseStatus
 
 

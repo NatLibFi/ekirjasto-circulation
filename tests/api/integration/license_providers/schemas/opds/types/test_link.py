@@ -3,7 +3,10 @@ import json
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from api.integration.license_providers.schemas.opds.types.link import BaseLink, CompactCollection
+from api.integration.license_providers.schemas.opds.types.link import (
+    BaseLink,
+    CompactCollection,
+)
 from core.exceptions import PalaceValueError
 
 

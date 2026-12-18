@@ -7,23 +7,46 @@ import uuid
 from typing import cast
 from unittest.mock import MagicMock
 from urllib.parse import parse_qs, urlparse
+
 import dateutil
 import pytest
 from freezegun import freeze_time
 from jwcrypto.jwt import JWT
 from sqlalchemy import delete
-from api.circulation import EllibsStreamingFulfillment, FetchFulfillment, HoldInfo, RedirectFulfillment, StreamingFulfillment
-from api.circulation_exceptions import AlreadyOnHold, CannotFulfill, CannotLoan, CannotReturn, CurrentlyAvailable, NoAvailableCopies, NoLicenses, NotCheckedOut, NotOnHold
+
+from api.circulation import (
+    EllibsStreamingFulfillment,
+    FetchFulfillment,
+    HoldInfo,
+    RedirectFulfillment,
+    StreamingFulfillment,
+)
+from api.circulation_exceptions import (
+    AlreadyOnHold,
+    CannotFulfill,
+    CannotLoan,
+    CannotReturn,
+    CurrentlyAvailable,
+    NoAvailableCopies,
+    NoLicenses,
+    NotCheckedOut,
+    NotOnHold,
+)
 from api.integration.demarque_webreader import DEMARQUE_WEBREADER_REL
-from api.integration.license_providers.odl.errors import OpdsWithOdlException
+from api.integration.lcp.status import LoanStatus
 from api.integration.license_providers.odl.api import LicenseRefreshResult
+from api.integration.license_providers.odl.errors import OpdsWithOdlException
 from api.integration.license_providers.odl.v1.api import ODLAPI
 from api.integration.license_providers.odl.v1.importer import BaseODLImporter
-from api.integration.lcp.status import LoanStatus
 from core.metadata_layer import LicenseData
 from core.model.collection import Collection
 from core.model.constants import MediaTypes
-from core.model.licensing import DeliveryMechanism, LicensePool, LicensePoolDeliveryMechanism, LicenseStatus
+from core.model.licensing import (
+    DeliveryMechanism,
+    LicensePool,
+    LicensePoolDeliveryMechanism,
+    LicenseStatus,
+)
 from core.model.patron import Hold, Loan
 from core.util.datetime_helpers import datetime_utc, utc_now
 from core.util.http import BadResponseException, RemoteIntegrationException
@@ -1799,5 +1822,3 @@ class TestODLAPI:
         assert newly_reserved.end == new_deadline
         assert queued.position == 1
         assert queued.end == queued_deadline
-
-

@@ -3,7 +3,10 @@ import json
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from api.integration.license_providers.schemas.opds.types.language import LanguageCode, LanguageMap
+from api.integration.license_providers.schemas.opds.types.language import (
+    LanguageCode,
+    LanguageMap,
+)
 
 
 class TestLanguageCode:

@@ -1,5 +1,10 @@
 import datetime
-from api.integration.license_providers.odl.v2.reaper import ODL2HoldQueueReaper, ODL2HoldReaper, ODL2LoanReaper
+
+from api.integration.license_providers.odl.v2.reaper import (
+    ODL2HoldQueueReaper,
+    ODL2HoldReaper,
+    ODL2LoanReaper,
+)
 from core.model import Collection, DataSource, Hold, Loan
 from core.util.datetime_helpers import utc_now
 from tests.fixtures.database import DatabaseTransactionFixture
@@ -170,5 +175,3 @@ class TestODL2HoldQueueReaper:
         active_pool.update_availability_from_licenses()
         assert expired_pool.patrons_in_hold_queue == 0
         assert active_pool.patrons_in_hold_queue == 1
-
-

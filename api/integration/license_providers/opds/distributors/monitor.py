@@ -22,6 +22,7 @@ from api.integration.license_providers.opds.distributors.importer import (
     OPDSForDistributorsImporter,
 )
 
+
 class OPDSForDistributorsImportMonitor(OPDSImportMonitor):
     """Monitor an OPDS feed that requires or allows authentication,
     such as Biblioboard or Plympton.
@@ -52,6 +53,7 @@ class OPDSForDistributorsImportMonitor(OPDSImportMonitor):
         headers["Authorization"] = auth_header
 
         return super()._get(url, headers)
+
 
 class OPDSForDistributorsReaperMonitor(OPDSForDistributorsImportMonitor):
     """This is an unusual import monitor that crawls the entire OPDS feed

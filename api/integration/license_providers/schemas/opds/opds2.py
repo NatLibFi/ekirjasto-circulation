@@ -17,11 +17,19 @@ from pydantic import (
 
 from api.integration.license_providers.schemas.opds import rwpm
 from api.integration.license_providers.schemas.opds.base import BaseOpdsModel
-from api.integration.license_providers.schemas.opds.palace import PalacePublicationMetadata
+from api.integration.license_providers.schemas.opds.palace import (
+    PalacePublicationMetadata,
+)
 from api.integration.license_providers.schemas.opds.types.currency import CurrencyCode
 from api.integration.license_providers.schemas.opds.types.language import LanguageMap
-from api.integration.license_providers.schemas.opds.types.link import CompactCollection, LinkT
-from api.integration.license_providers.schemas.opds.util import StrOrTuple, obj_or_tuple_to_tuple
+from api.integration.license_providers.schemas.opds.types.link import (
+    CompactCollection,
+    LinkT,
+)
+from api.integration.license_providers.schemas.opds.util import (
+    StrOrTuple,
+    obj_or_tuple_to_tuple,
+)
 
 
 def validate_self_link(value: CompactCollection[LinkT]) -> CompactCollection[LinkT]:

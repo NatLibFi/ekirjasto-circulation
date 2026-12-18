@@ -3,17 +3,23 @@ from __future__ import annotations
 import datetime
 import json
 from typing import Any
+
 import dateutil
 import pytest
 from freezegun import freeze_time
 from requests import Response
+
 from api.integration.license_providers.odl.v1.importer import ODLImporter
 from core.metadata_layer import LicenseData
 from core.model.licensing import LicenseStatus
 from core.util import datetime_helpers
 from core.util.datetime_helpers import utc_now
 from tests.api.mockapi.mock import MockHTTPClient
-from tests.fixtures.api_odl import LicenseHelper, LicenseInfoHelper, OdlImportTemplatedFixture
+from tests.fixtures.api_odl import (
+    LicenseHelper,
+    LicenseInfoHelper,
+    OdlImportTemplatedFixture,
+)
 
 
 class TestOdlAndOdl2Importer:
@@ -567,5 +573,3 @@ class TestOdlAndOdl2Importer:
         assert license_data.expires == expires
         assert license_data.identifier == "identifier"
         assert license_data.terms_concurrency == 12
-
-

@@ -3,16 +3,39 @@ import datetime
 import functools
 import json
 import uuid
+
 import pytest
 from freezegun import freeze_time
+
 from api.integration.license_providers.odl.v2.importer import ODL2Importer
 from core.coverage import CoverageFailure
 from core.integration.base import integration_settings_load
-from core.model import Contribution, Contributor, DeliveryMechanism, Edition, EditionConstants, LicensePool, LicensePoolDeliveryMechanism, MediaTypes, Work
+from core.model import (
+    Contribution,
+    Contributor,
+    DeliveryMechanism,
+    Edition,
+    EditionConstants,
+    LicensePool,
+    LicensePoolDeliveryMechanism,
+    MediaTypes,
+    Work,
+)
 from core.model.constants import IdentifierConstants
-from core.model.licensing import DeliveryMechanism, LicensePool, LicensePoolStatus, LicenseStatus, LicenseType
+from core.model.licensing import (
+    DeliveryMechanism,
+    LicensePool,
+    LicensePoolStatus,
+    LicenseStatus,
+    LicenseType,
+)
 from core.model.resource import Hyperlink
-from tests.fixtures.api_odl import LicenseHelper, LicenseInfoHelper, MockGet, ODLAPIFilesFixture
+from tests.fixtures.api_odl import (
+    LicenseHelper,
+    LicenseInfoHelper,
+    MockGet,
+    ODLAPIFilesFixture,
+)
 from tests.fixtures.database import DatabaseTransactionFixture
 
 
@@ -1128,5 +1151,3 @@ class TestODL2Importer:
             "Has alternative text",
             "Readable in read aloud or dynamic braille",
         ]
-
-

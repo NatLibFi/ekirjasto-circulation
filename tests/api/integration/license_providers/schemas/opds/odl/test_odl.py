@@ -3,7 +3,11 @@ from pydantic import ValidationError
 
 from api.integration.license_providers.schemas.opds import opds2
 from api.integration.license_providers.schemas.opds.accessibility import Accessibility
-from api.integration.license_providers.schemas.opds.odl.odl import Feed, Publication, _get_publication_type
+from api.integration.license_providers.schemas.opds.odl.odl import (
+    Feed,
+    Publication,
+    _get_publication_type,
+)
 from tests.fixtures.files import OPDS2FilesFixture, OPDS2WithODLFilesFixture
 
 

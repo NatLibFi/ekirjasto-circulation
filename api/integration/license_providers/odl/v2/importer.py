@@ -6,11 +6,11 @@ from collections.abc import Callable, Sequence
 from requests import Response
 from sqlalchemy.orm import Session
 
+from api.integration.lcp.status import LoanStatus
 from api.integration.license_providers.odl.v1.importer import BaseODLImporter
 from api.integration.license_providers.odl.v2.api import ODL2API
 from api.integration.license_providers.odl.v2.settings import ODL2Settings
 from api.integration.license_providers.opds.v2.importer import OPDS2Importer
-from api.integration.lcp.status import LoanStatus
 from api.integration.license_providers.schemas.opds import opds2, rwpm
 from api.integration.license_providers.schemas.opds.odl import odl
 from api.integration.license_providers.schemas.opds.odl.license_info import LicenseInfo

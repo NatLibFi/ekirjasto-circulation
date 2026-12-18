@@ -1,7 +1,4 @@
-from api.integration.license_providers.odl.api import (
-    BaseODLAPI,
-    LicenseRefreshResult,
-)
+from api.integration.license_providers.odl.api import BaseODLAPI, LicenseRefreshResult
 from api.integration.license_providers.odl.v1.api import ODLAPI
 from api.integration.license_providers.odl.v1.importer import (
     BaseODLImporter,

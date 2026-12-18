@@ -4,7 +4,10 @@ from functools import cached_property
 from pydantic import Field
 
 from api.integration.license_providers.schemas.opds.base import BaseOpdsModel
-from api.integration.license_providers.schemas.opds.util import StrOrTuple, obj_or_tuple_to_tuple
+from api.integration.license_providers.schemas.opds.util import (
+    StrOrTuple,
+    obj_or_tuple_to_tuple,
+)
 
 
 class Protection(BaseOpdsModel):

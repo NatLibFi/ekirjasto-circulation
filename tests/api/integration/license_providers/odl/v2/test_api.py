@@ -1,4 +1,5 @@
 import pytest
+
 from api.circulation_exceptions import PatronHoldLimitReached, PatronLoanLimitReached
 from core.model import LicensePool, Work
 from core.model.licensing import LicensePool
@@ -94,5 +95,3 @@ class TestODL2API:
         with pytest.raises(PatronHoldLimitReached) as exc:
             odl2_api_fixture.place_hold(odl2_api_fixture.patron, pool)
         assert exc.value.limit == 1
-
-

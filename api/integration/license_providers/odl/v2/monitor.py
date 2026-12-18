@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
+
 from sqlalchemy.orm import Session
 
 from api.integration.license_providers.odl.v2.api import ODL2API

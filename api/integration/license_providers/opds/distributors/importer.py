@@ -19,6 +19,7 @@ from api.integration.license_providers.opds.distributors.settings import (
     OPDSForDistributorsSettings,
 )
 
+
 class OPDSForDistributorsImporter(OPDSImporter):
     NAME = OPDSForDistributorsAPI.label()
 

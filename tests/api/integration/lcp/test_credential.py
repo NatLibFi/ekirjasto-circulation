@@ -2,7 +2,6 @@ from unittest.mock import patch
 
 import pytest
 
-from api.integration.lcp.hash import HashingAlgorithm, UniversalHasher
 from api.integration.lcp.credential import (
     LCPCredentialFactory,
     LCPCredentialType,
@@ -10,6 +9,7 @@ from api.integration.lcp.credential import (
     LCPUnhashedPassphrase,
 )
 from api.integration.lcp.exceptions import LCPError
+from api.integration.lcp.hash import HashingAlgorithm, UniversalHasher
 from core.model import Credential, DataSource, Patron
 from tests.fixtures.database import DatabaseTransactionFixture
 

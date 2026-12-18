@@ -17,6 +17,12 @@ from api.adobe_vendor_id import AuthdataUtility
 from api.annotations import AnnotationWriter
 from api.circulation import BaseCirculationAPI, CirculationAPI
 from api.config import Configuration
+from api.integration.lcp.credential import (
+    LCPCredentialFactory,
+    LCPHashedPassphrase,
+    LCPUnhashedPassphrase,
+)
+from api.integration.lcp.exceptions import LCPError
 from api.lanes import DynamicLane
 from api.metadata.novelist import NoveListAPI
 from core.analytics import Analytics
@@ -36,12 +42,6 @@ from core.feed.types import (
 )
 from core.feed.util import strftime
 from core.lane import Facets, FacetsWithEntryPoint, Lane, Pagination, WorkList
-from api.integration.lcp.credential import (
-    LCPCredentialFactory,
-    LCPHashedPassphrase,
-    LCPUnhashedPassphrase,
-)
-from api.integration.lcp.exceptions import LCPError
 from core.model.circulationevent import CirculationEvent
 from core.model.collection import Collection
 from core.model.edition import Edition

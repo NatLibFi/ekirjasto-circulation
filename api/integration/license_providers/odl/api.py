@@ -49,8 +49,8 @@ from api.integration.lcp.credential import (
 from api.integration.lcp.hash import Hasher, HasherFactory
 from api.integration.lcp.status import LoanStatus
 from api.integration.license_providers.odl.errors import OpdsWithOdlException
-from api.integration.license_providers.odl.v1.settings import ODLSettings
 from api.integration.license_providers.odl.license_info import ODLLicenseInfoMixin
+from api.integration.license_providers.odl.v1.settings import ODLSettings
 from api.integration.license_providers.schemas.opds.types.link import BaseLink
 from core.integration.settings import BaseSettings
 from core.metadata_layer import LicenseData
@@ -76,12 +76,8 @@ from core.util.datetime_helpers import utc_now
 from core.util.http import HTTP, BadResponseException, RemoteIntegrationException
 from core.util.log import LoggerMixin
 
-SettingsType = TypeVar(
-    "SettingsType", bound=ODLSettings, covariant=True
-)
-LibrarySettingsType = TypeVar(
-    "LibrarySettingsType", bound=BaseSettings, covariant=True
-)
+SettingsType = TypeVar("SettingsType", bound=ODLSettings, covariant=True)
+LibrarySettingsType = TypeVar("LibrarySettingsType", bound=BaseSettings, covariant=True)
 
 
 @dataclass(frozen=True)
