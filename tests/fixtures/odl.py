@@ -15,7 +15,8 @@ from api.circulation import HoldInfo, LoanInfo
 from api.integration.demarque_webreader import DeMarqueWebReader
 from api.integration.lcp.license import LicenseDocument
 from api.integration.lcp.status import LoanStatus
-from api.integration.license_providers.odl.v1.api import ODLAPI, BaseODLAPI
+from api.integration.license_providers.odl.api import BaseODLAPI
+from api.integration.license_providers.odl.v1.api import ODLAPI
 from api.integration.license_providers.odl.v2.api import ODL2API
 from core.model.collection import Collection
 from core.model.configuration import ExternalIntegration

@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from api.circulation import HoldInfo, LoanInfo
 from api.circulation_exceptions import PatronHoldLimitReached, PatronLoanLimitReached
-from api.integration.license_providers.odl.v1.api import BaseODLAPI
+from api.integration.license_providers.odl.api import BaseODLAPI
 from api.integration.license_providers.odl.v1.settings import ODLLibrarySettings
 from api.integration.license_providers.odl.v2.settings import ODL2Settings
 from core.model import Collection, LicensePool

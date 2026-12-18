@@ -16,7 +16,8 @@ from api.circulation import EllibsStreamingFulfillment, FetchFulfillment, HoldIn
 from api.circulation_exceptions import AlreadyOnHold, CannotFulfill, CannotLoan, CannotReturn, CurrentlyAvailable, NoAvailableCopies, NoLicenses, NotCheckedOut, NotOnHold
 from api.integration.demarque_webreader import DEMARQUE_WEBREADER_REL
 from api.integration.license_providers.odl.errors import OpdsWithOdlException
-from api.integration.license_providers.odl.v1.api import LicenseRefreshResult, ODLAPI
+from api.integration.license_providers.odl.api import LicenseRefreshResult
+from api.integration.license_providers.odl.v1.api import ODLAPI
 from api.integration.license_providers.odl.v1.importer import BaseODLImporter
 from api.integration.lcp.status import LoanStatus
 from core.metadata_layer import LicenseData

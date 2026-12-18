@@ -19,7 +19,7 @@ from core.util.pydantic import HttpUrl
 
 class ODLAPIConstants:
     DEFAULT_PASSPHRASE_HINT = "View the help page for more information."
-    DEFAULT_PASSPHRASE_HINT_URL = "https://lyrasis.zendesk.com/"
+    DEFAULT_PASSPHRASE_HINT_URL = "https://"
 
 
 class ODLSettings(OPDSImporterSettings):
@@ -97,8 +97,3 @@ class ODLLibrarySettings(BaseCirculationEbookLoanSettings):
 
 
 SettingsType = TypeVar("SettingsType", bound=ODLSettings, covariant=True)
-
-
-LibrarySettingsType = TypeVar(
-    "LibrarySettingsType", bound=ODLLibrarySettings, covariant=True
-)
