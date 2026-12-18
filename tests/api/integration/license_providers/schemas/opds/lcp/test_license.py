@@ -1,6 +1,6 @@
 import pytest
 
-from api.lcp.license import LicenseDocument
+from api.integration.lcp.license import LicenseDocument
 from tests.fixtures.files import OPDS2FilesFixture
 
 

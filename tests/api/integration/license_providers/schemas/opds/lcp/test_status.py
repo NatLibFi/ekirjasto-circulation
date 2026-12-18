@@ -1,6 +1,6 @@
 import pytest
 
-from api.lcp.status import LoanStatus
+from api.integration.lcp.status import LoanStatus
 from tests.fixtures.files import OPDS2FilesFixture
 
 

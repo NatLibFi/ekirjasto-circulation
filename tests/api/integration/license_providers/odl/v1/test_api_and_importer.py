@@ -43,7 +43,7 @@ from api.integration.license_providers.odl.v1.importer import (
     BaseODLImporter,
     ODLImporter,
 )
-from api.lcp.status import LoanStatus
+from api.integration.lcp.status import LoanStatus
 from core.metadata_layer import LicenseData
 from core.model.collection import Collection
 from core.model.constants import MediaTypes

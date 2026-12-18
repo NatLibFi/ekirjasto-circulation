@@ -4,8 +4,8 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from api.lcp.hash import Hasher
-from core.lcp.exceptions import LCPError
+from api.integration.lcp.hash import Hasher
+from api.integration.lcp.exceptions import LCPError
 from core.model import Credential, DataSource, Patron
 
 

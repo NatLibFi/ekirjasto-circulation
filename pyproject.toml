@@ -83,7 +83,7 @@ module = [
     "api.controller.marc",
     "api.discovery.*",
     "api.integration.*",
-    "api.lcp.hash",
+    "api.integration.lcp.*",
     "api.marc",
     "api.metadata.*",
     "api.integration.license_providers.odl.*",

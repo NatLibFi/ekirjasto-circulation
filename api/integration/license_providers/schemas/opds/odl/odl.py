@@ -4,7 +4,7 @@ from typing import Annotated, Any
 
 from pydantic import AwareDatetime, Discriminator, Field, Tag, field_validator
 
-from api.lcp.status import LoanStatus
+from api.integration.lcp.status import LoanStatus
 from api.integration.license_providers.schemas.opds import opds2, rwpm
 from api.integration.license_providers.schemas.opds.base import BaseOpdsModel
 from api.integration.license_providers.schemas.opds.odl.license_info import LicenseInfo

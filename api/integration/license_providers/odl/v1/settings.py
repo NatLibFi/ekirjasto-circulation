@@ -7,7 +7,7 @@ from pydantic import PositiveInt
 
 from api.circulation import BaseCirculationEbookLoanSettings
 from api.integration.license_providers.opds.v1.settings import OPDSImporterSettings
-from api.lcp.hash import HashingAlgorithm
+from api.integration.lcp.hash import HashingAlgorithm
 from core.integration.settings import (
     ConfigurationFormItem,
     ConfigurationFormItemType,

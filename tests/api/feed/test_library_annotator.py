@@ -28,7 +28,7 @@ from core.feed.types import FeedData, WorkEntry
 from core.feed.util import strftime
 from core.integration.goals import Goals
 from core.lane import Facets, FacetsWithEntryPoint, Pagination
-from core.lcp.credential import LCPCredentialFactory, LCPHashedPassphrase
+from api.integration.lcp.credential import LCPCredentialFactory, LCPHashedPassphrase
 from core.model import (
     CirculationEvent,
     Contributor,

@@ -6,7 +6,7 @@ from flask_babel import lazy_gettext as _
 from pydantic import ValidationError
 
 from api.controller.circulation_manager import CirculationManagerController
-from api.lcp.status import LoanStatus
+from api.integration.lcp.status import LoanStatus
 from api.integration.license_providers.odl.v1.api import ODLAPI
 from api.integration.license_providers.odl.v2.api import ODL2API
 from api.problem_details import (

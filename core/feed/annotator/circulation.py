@@ -36,12 +36,12 @@ from core.feed.types import (
 )
 from core.feed.util import strftime
 from core.lane import Facets, FacetsWithEntryPoint, Lane, Pagination, WorkList
-from core.lcp.credential import (
+from api.integration.lcp.credential import (
     LCPCredentialFactory,
     LCPHashedPassphrase,
     LCPUnhashedPassphrase,
 )
-from core.lcp.exceptions import LCPError
+from api.integration.lcp.exceptions import LCPError
 from core.model.circulationevent import CirculationEvent
 from core.model.collection import Collection
 from core.model.edition import Edition

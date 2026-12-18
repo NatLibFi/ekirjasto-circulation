@@ -1,6 +1,6 @@
 import pytest
 
-from api.lcp.hash import HasherFactory, HashingAlgorithm
+from api.integration.lcp.hash import HasherFactory, HashingAlgorithm
 
 
 class TestHasherFactory:
