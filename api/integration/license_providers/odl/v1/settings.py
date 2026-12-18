@@ -19,7 +19,7 @@ from core.util.pydantic import HttpUrl
 
 class ODLAPIConstants:
     DEFAULT_PASSPHRASE_HINT = "View the help page for more information."
-    DEFAULT_PASSPHRASE_HINT_URL = "https://"
+    DEFAULT_PASSPHRASE_HINT_URL = "https://lyrasis.zendesk.com/"
 
 
 class ODLSettings(OPDSImporterSettings):
