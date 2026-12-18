@@ -82,13 +82,13 @@ class ODLLicenseInfoMixin(LoggerMixin):
             )
             return None
 
-            cls.logger().info(
-                f"License {document.identifier}: Status: {document.status}, "
-                f"Concurrency {document.terms.concurrency}, "
-                f"Checkouts left: {document.checkouts.left}, "
-                f"Checkouts available: {document.checkouts.available}, "
-                f"Expires: {document.terms.expires_datetime}"
-            )
+        cls.logger().info(
+            f"License {document.identifier}: Status: {document.status}, "
+            f"Concurrency {document.terms.concurrency}, "
+            f"Checkouts left: {document.checkouts.left}, "
+            f"Checkouts available: {document.checkouts.available}, "
+            f"Expires: {document.terms.expires_datetime}"
+        )
         return LicenseData(
             identifier=document.identifier,
             checkout_url=checkout_link,
