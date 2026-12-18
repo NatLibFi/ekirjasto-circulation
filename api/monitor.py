@@ -1,6 +1,6 @@
 from sqlalchemy import and_, or_
 
-from api.odl import ODLAPI
+from api.integration.license_providers.odl.v1.api import ODLAPI
 from core.model import (
     Annotation,
     Collection,

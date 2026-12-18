@@ -19,7 +19,7 @@ from api.integration.demarque_webreader import (
     DeMarqueWebReader,
     DeMarqueWebReaderConfiguration,
 )
-from api.lcp.status import Link as LsdLink
+from api.integration.lcp.status import Link as LsdLink
 
 
 class JwtKeysFixture:

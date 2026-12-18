@@ -4,8 +4,8 @@ from unittest.mock import call, patch
 import pytest
 from requests.exceptions import Timeout
 
-from api.odl import ODLAPI
-from api.odl2 import ODL2API
+from api.integration.license_providers.odl.v1.api import ODLAPI
+from api.integration.license_providers.odl.v2.api import ODL2API
 from core.jobs.notifications.holds_notification import HoldsNotificationMonitor
 from core.model.devicetokens import DeviceToken, DeviceTokenTypes
 from core.util.datetime_helpers import utc_now

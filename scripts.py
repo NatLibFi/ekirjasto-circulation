@@ -23,15 +23,17 @@ from api.authenticator import LibraryAuthenticator
 from api.axis import Axis360BibliographicCoverageProvider
 from api.bibliotheca import BibliothecaCirculationSweep
 from api.config import CannotLoadConfiguration, Configuration
+from api.integration.license_providers.opds.distributors.importer import (
+    OPDSForDistributorsImporter,
+)
+from api.integration.license_providers.opds.distributors.monitor import (
+    OPDSForDistributorsImportMonitor,
+    OPDSForDistributorsReaperMonitor,
+)
 from api.lanes import create_default_lanes
 from api.local_analytics_exporter import LocalAnalyticsExporter
 from api.metadata.novelist import NoveListAPI
 from api.metadata.nyt import NYTBestSellerAPI
-from api.opds_for_distributors import (
-    OPDSForDistributorsImporter,
-    OPDSForDistributorsImportMonitor,
-    OPDSForDistributorsReaperMonitor,
-)
 from api.overdrive import OverdriveAPI
 from core import classifier
 from core.integration.goals import Goals

@@ -16,6 +16,8 @@ from sqlalchemy.orm import Query, Session, defer
 from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy.orm.exc import MultipleResultsFound, NoResultFound
 
+from api.integration.license_providers.opds.v1.importer import OPDSImporter
+from api.integration.license_providers.opds.v1.monitor import OPDSImportMonitor
 from core.config import Configuration
 from core.coverage import CollectionCoverageProviderJob, CoverageProviderProgress
 from core.external_search import ExternalSearchIndex, Filter
@@ -50,7 +52,6 @@ from core.model import (
 from core.model.classification import Classification
 from core.model.listeners import site_configuration_has_changed
 from core.monitor import CollectionMonitor, ReaperMonitor
-from core.opds_import import OPDSImporter, OPDSImportMonitor
 from core.query.customlist import CustomListQueries
 from core.search.coverage_provider import SearchIndexCoverageProvider
 from core.search.coverage_remover import RemovesSearchCoverage

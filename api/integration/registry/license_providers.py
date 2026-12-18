@@ -15,12 +15,14 @@ class LicenseProvidersRegistry(IntegrationRegistry["CirculationApiType"]):
 
         from api.axis import Axis360API
         from api.bibliotheca import BibliothecaAPI
-        from api.odl import ODLAPI
-        from api.odl2 import ODL2API
-        from api.opds_for_distributors import OPDSForDistributorsAPI
+        from api.integration.license_providers.odl.v1.api import ODLAPI
+        from api.integration.license_providers.odl.v2.api import ODL2API
+        from api.integration.license_providers.opds.distributors.api import (
+            OPDSForDistributorsAPI,
+        )
+        from api.integration.license_providers.opds.v1.api import OPDSAPI
+        from api.integration.license_providers.opds.v2.api import OPDS2API
         from api.overdrive import OverdriveAPI
-        from core.opds2_import import OPDS2API
-        from core.opds_import import OPDSAPI
 
         self.register(OverdriveAPI, canonical=OverdriveAPI.label())
         self.register(BibliothecaAPI, canonical=BibliothecaAPI.label())

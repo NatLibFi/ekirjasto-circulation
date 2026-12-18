@@ -1,5 +1,5 @@
+from api.integration.license_providers.opds.v1.api import OPDSAPI
 from core.model import Collection, ExternalIntegration
-from core.opds_import import OPDSAPI
 from tests.fixtures.api_controller import (
     CirculationControllerFixture,
     ControllerFixtureSetupOverrides,

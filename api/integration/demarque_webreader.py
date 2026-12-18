@@ -19,7 +19,7 @@ from jwcrypto.jwt import JWT
 from pydantic_settings import SettingsConfigDict
 
 from api.circulation_exceptions import CannotFulfill
-from api.lcp.status import Link as LsdLink
+from api.integration.lcp.status import Link as LsdLink
 
 # from palace.manager.service.configuration.service_configuration import (
 #     ServiceConfiguration,

@@ -11,6 +11,7 @@ from freezegun import freeze_time
 from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm import Session
 
+from api.integration.license_providers.opds.v1.monitor import OPDSImportMonitor
 from api.lanes import create_default_lanes
 from core.classifier import SubjectClassifier
 from core.external_search import ExternalSearchIndex, Filter
@@ -34,7 +35,6 @@ from core.model import (
 from core.model.classification import Classification, Subject
 from core.model.customlist import CustomList
 from core.monitor import CollectionMonitor, Monitor, ReaperMonitor
-from core.opds_import import OPDSImportMonitor
 from core.scripts import (
     AddClassificationScript,
     CheckContributorNamesInDB,

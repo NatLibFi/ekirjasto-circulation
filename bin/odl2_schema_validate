@@ -8,8 +8,8 @@ bin_dir = os.path.split(__file__)[0]
 package_dir = os.path.join(bin_dir, "..")
 sys.path.append(os.path.abspath(package_dir))
 
-from api.odl2 import ODL2Importer
-from core.opds_schema import ODL2SchemaValidation
+from api.integration.license_providers.odl.v2.importer import ODL2Importer
+from api.integration.license_providers.schema_validation import ODL2SchemaValidation
 from core.scripts import RunCollectionMonitorScript
 
 import_script = RunCollectionMonitorScript(

@@ -43,7 +43,7 @@ def wire_container(container: Services) -> None:
             "api.axis",
             "api.bibliotheca",
             "api.circulation_manager",
-            "api.odl",
+            "api.integration.license_providers.odl.v1.api",
             "api.overdrive",
             "core.feed.annotator.circulation",
             "core.feed.acquisition",
