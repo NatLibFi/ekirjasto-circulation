@@ -51,7 +51,7 @@ from api.integration.license_providers.odl.v1.settings import (
 )
 from api.lcp.hash import Hasher, HasherFactory
 from api.lcp.status import LoanStatus
-from api.schemas.opds.types.link import BaseLink
+from api.integration.license_providers.schemas.opds.types.link import BaseLink
 from core.lcp.credential import (
     LCPCredentialFactory,
     LCPHashedPassphrase,

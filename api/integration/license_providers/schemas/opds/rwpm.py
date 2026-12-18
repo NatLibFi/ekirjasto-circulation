@@ -16,11 +16,11 @@ from pydantic import (
     field_validator,
 )
 
-from api.schemas.opds.accessibility import Accessibility
-from api.schemas.opds.base import BaseOpdsModel
-from api.schemas.opds.types.language import LanguageCode, LanguageMap
-from api.schemas.opds.types.link import BaseLink, CompactCollection
-from api.schemas.opds.util import StrModelOrTuple, StrOrModel, StrOrTuple, obj_or_tuple_to_tuple
+from api.integration.license_providers.schemas.opds.accessibility import Accessibility
+from api.integration.license_providers.schemas.opds.base import BaseOpdsModel
+from api.integration.license_providers.schemas.opds.types.language import LanguageCode, LanguageMap
+from api.integration.license_providers.schemas.opds.types.link import BaseLink, CompactCollection
+from api.integration.license_providers.schemas.opds.util import StrModelOrTuple, StrOrModel, StrOrTuple, obj_or_tuple_to_tuple
 from core.util.log import LoggerMixin
 
 

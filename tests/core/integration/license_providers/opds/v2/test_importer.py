@@ -11,7 +11,7 @@ from api.circulation import CirculationAPI, FulfillmentInfo
 from api.circulation_exceptions import CannotFulfill
 from api.integration.license_providers.opds.v2.api import OPDS2API
 from api.integration.license_providers.opds.v2.importer import OPDS2Importer
-from api.schemas.opds import rwpm
+from api.integration.license_providers.schemas.opds import rwpm
 from core.model import (
     Contribution,
     Contributor,

@@ -5,7 +5,7 @@ from typing import Annotated, Any, TypeVar
 
 from pydantic import Discriminator, Tag
 
-from api.schemas.opds.base import BaseOpdsModel
+from api.integration.license_providers.schemas.opds.base import BaseOpdsModel
 
 T = TypeVar("T")
 

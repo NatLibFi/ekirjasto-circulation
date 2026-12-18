@@ -3,11 +3,11 @@ from functools import cached_property
 
 from pydantic import AwareDatetime, Field, NonNegativeInt
 
-from api.schemas.opds.base import BaseOpdsModel
-from api.schemas.opds.odl.protection import Protection
-from api.schemas.opds.odl.terms import Terms
-from api.schemas.opds.opds2 import Price
-from api.schemas.opds.util import StrOrTuple, obj_or_tuple_to_tuple
+from api.integration.license_providers.schemas.opds.base import BaseOpdsModel
+from api.integration.license_providers.schemas.opds.odl.protection import Protection
+from api.integration.license_providers.schemas.opds.odl.terms import Terms
+from api.integration.license_providers.schemas.opds.opds2 import Price
+from api.integration.license_providers.schemas.opds.util import StrOrTuple, obj_or_tuple_to_tuple
 from core.model.licensing import LicenseStatus
 
 

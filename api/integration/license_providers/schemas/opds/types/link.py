@@ -9,8 +9,8 @@ from pydantic import GetCoreSchemaHandler
 from pydantic_core import core_schema
 from uritemplate import URITemplate, variable
 
-from api.schemas.opds.base import BaseOpdsModel
-from api.schemas.opds.util import StrOrTuple, obj_or_tuple_to_tuple
+from api.integration.license_providers.schemas.opds.base import BaseOpdsModel
+from api.integration.license_providers.schemas.opds.util import StrOrTuple, obj_or_tuple_to_tuple
 from core.exceptions import PalaceValueError
 
 

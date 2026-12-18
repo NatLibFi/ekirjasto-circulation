@@ -21,9 +21,9 @@ from api.integration.license_providers.odl.v1.settings import (
     ODLSettings,
     SettingsType,
 )
-from api.schemas.opds import opds2
-from api.schemas.opds.odl import odl
-from api.schemas.opds.odl.odl import Opds2OrOpds2WithOdlPublication
+from api.integration.license_providers.schemas.opds import opds2
+from api.integration.license_providers.schemas.opds.odl import odl
+from api.integration.license_providers.schemas.opds.odl.odl import Opds2OrOpds2WithOdlPublication
 from core.coverage import CoverageFailure
 from core.metadata_layer import CirculationData, FormatData, LicenseData, Metadata
 from core.model import (

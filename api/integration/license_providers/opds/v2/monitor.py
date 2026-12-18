@@ -3,7 +3,7 @@ from __future__ import annotations
 from requests import Response
 
 from api.integration.license_providers.opds.v1.monitor import OPDSImportMonitor
-from api.schemas.opds import opds2
+from api.integration.license_providers.schemas.opds import opds2
 from core.model import ExternalIntegration
 from core.util.http import BadResponseException
 

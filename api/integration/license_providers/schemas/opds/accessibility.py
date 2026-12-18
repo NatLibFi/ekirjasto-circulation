@@ -15,8 +15,8 @@ from pydantic import (
     model_serializer,
 )
 
-from api.schemas.opds.base import BaseOpdsModel
-from api.schemas.opds.util import StrOrTuple, drop_if_falsy, obj_or_tuple_to_tuple
+from api.integration.license_providers.schemas.opds.base import BaseOpdsModel
+from api.integration.license_providers.schemas.opds.util import StrOrTuple, drop_if_falsy, obj_or_tuple_to_tuple
 
 _logger = logging.getLogger(__name__)
 

@@ -13,9 +13,9 @@ from sqlalchemy.orm import Session
 
 from api.integration.license_providers.opds.v1.importer import BaseOPDSImporter
 from api.integration.license_providers.opds.v2.settings import OPDS2ImporterSettings
-from api.schemas.opds import opds2, rwpm
-from api.schemas.opds.opds2 import AcquisitionObject
-from api.schemas.opds.types.link import CompactCollection
+from api.integration.license_providers.schemas.opds import opds2, rwpm
+from api.integration.license_providers.schemas.opds.opds2 import AcquisitionObject
+from api.integration.license_providers.schemas.opds.types.link import CompactCollection
 from core.coverage import CoverageFailure
 from core.metadata_layer import (
     AccessibilityData,

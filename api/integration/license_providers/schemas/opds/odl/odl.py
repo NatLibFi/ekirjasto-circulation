@@ -5,13 +5,13 @@ from typing import Annotated, Any
 from pydantic import AwareDatetime, Discriminator, Field, Tag, field_validator
 
 from api.lcp.status import LoanStatus
-from api.schemas.opds import opds2, rwpm
-from api.schemas.opds.base import BaseOpdsModel
-from api.schemas.opds.odl.license_info import LicenseInfo
-from api.schemas.opds.odl.protection import Protection
-from api.schemas.opds.odl.terms import Terms
-from api.schemas.opds.types.link import CompactCollection
-from api.schemas.opds.util import StrOrTuple, obj_or_tuple_to_tuple
+from api.integration.license_providers.schemas.opds import opds2, rwpm
+from api.integration.license_providers.schemas.opds.base import BaseOpdsModel
+from api.integration.license_providers.schemas.opds.odl.license_info import LicenseInfo
+from api.integration.license_providers.schemas.opds.odl.protection import Protection
+from api.integration.license_providers.schemas.opds.odl.terms import Terms
+from api.integration.license_providers.schemas.opds.types.link import CompactCollection
+from api.integration.license_providers.schemas.opds.util import StrOrTuple, obj_or_tuple_to_tuple
 
 
 class LicenseOrder(BaseOpdsModel):

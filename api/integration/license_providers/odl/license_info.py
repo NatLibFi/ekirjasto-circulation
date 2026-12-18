@@ -7,7 +7,7 @@ from typing import Any
 from pydantic import ValidationError
 from requests import Response
 
-from api.schemas.opds.odl.license_info import LicenseInfo
+from api.integration.license_providers.schemas.opds.odl.license_info import LicenseInfo
 from core.metadata_layer import LicenseData
 from core.model import DeliveryMechanism, MediaTypes
 from core.model.licensing import LicenseStatus

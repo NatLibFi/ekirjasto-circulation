@@ -6,7 +6,7 @@ from api.integration.license_providers.opds.v1.settings import (
     OPDSImporterLibrarySettings,
     OPDSImporterSettings,
 )
-from api.schemas.opds import opds2
+from api.integration.license_providers.schemas.opds import opds2
 from core.integration.settings import (
     ConfigurationFormItem,
     ConfigurationFormItemType,

@@ -3,7 +3,7 @@ from datetime import date, datetime, timezone
 import pytest
 from pydantic import ValidationError
 
-from api.schemas.opds.odl.terms import Terms
+from api.integration.license_providers.schemas.opds.odl.terms import Terms
 
 
 class TestTerms:

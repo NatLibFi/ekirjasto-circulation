@@ -11,9 +11,9 @@ from api.integration.license_providers.odl.v2.api import ODL2API
 from api.integration.license_providers.odl.v2.settings import ODL2Settings
 from api.integration.license_providers.opds.v2.importer import OPDS2Importer
 from api.lcp.status import LoanStatus
-from api.schemas.opds import opds2, rwpm
-from api.schemas.opds.odl import odl
-from api.schemas.opds.odl.license_info import LicenseInfo
+from api.integration.license_providers.schemas.opds import opds2, rwpm
+from api.integration.license_providers.schemas.opds.odl import odl
+from api.integration.license_providers.schemas.opds.odl.license_info import LicenseInfo
 from core.metadata_layer import FormatData, LicenseData, Metadata
 from core.model import Collection, Edition, RightsStatus
 from core.model.constants import MediaTypes

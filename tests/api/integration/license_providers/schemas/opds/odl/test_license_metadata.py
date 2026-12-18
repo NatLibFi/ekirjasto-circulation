@@ -1,6 +1,6 @@
 import json
 
-from api.schemas.opds.odl.odl import Publication
+from api.integration.license_providers.schemas.opds.odl.odl import Publication
 from tests.fixtures.files import OPDS2WithODLFilesFixture
 
 
